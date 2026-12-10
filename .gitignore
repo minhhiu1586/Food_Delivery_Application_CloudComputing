@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+
+# AWS / SAM / Credentials
+.aws-sam/
+samconfig.toml.bak
+*.pem
+*.key
+.env
+.env.*
+credentials
+aws_credentials*
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Logs & Temp
+*.log
+tmp/
+temp/
