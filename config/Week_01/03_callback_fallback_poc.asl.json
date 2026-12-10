@@ -1,0 +1,58 @@
+{
+  "Comment": "Kịch bản 3 (Tuần 1 PoC): Chờ Callback (.waitForTaskToken) kèm nhánh Fallback Timeout và Lỗi",
+  "StartAt": "WaitForDriverAccept",
+  "States": {
+    "WaitForDriverAccept": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "TimeoutSeconds": 45,
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:533267012003:function:fooddelivery-echo-poc",
+        "Payload": {
+          "orderId.$": "$.orderId",
+          "expectedAction": "ACCEPT",
+          "taskToken.$": "$$.Task.Token"
+        }
+      },
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.Timeout"],
+          "ResultPath": "$.errorInfo",
+          "Next": "CancelledTimeoutFallback"
+        },
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.errorInfo",
+          "Next": "FailedFallback"
+        }
+      ],
+      "Next": "OrderAccepted"
+    },
+    "OrderAccepted": {
+      "Type": "Pass",
+      "Result": "ACCEPTED",
+      "ResultPath": "$.status",
+      "End": true
+    },
+    "CancelledTimeoutFallback": {
+      "Type": "Pass",
+      "Result": "CANCELLED_TIMEOUT",
+      "ResultPath": "$.status",
+      "End": true
+    },
+    "FailedFallback": {
+      "Type": "Pass",
+      "Result": "FAILED",
+      "ResultPath": "$.status",
+      "End": true
+    }
+  }
+}

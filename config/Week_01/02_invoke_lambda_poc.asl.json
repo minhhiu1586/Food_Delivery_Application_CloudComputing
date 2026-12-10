@@ -1,0 +1,24 @@
+{
+  "Comment": "Kịch bản 2 (Tuần 1 PoC): Gọi trực tiếp Lambda fooddelivery-echo-poc",
+  "StartAt": "InvokeEchoLambda",
+  "States": {
+    "InvokeEchoLambda": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:533267012003:function:fooddelivery-echo-poc",
+        "Payload.$": "$"
+      },
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2.0
+        }
+      ],
+      "OutputPath": "$.Payload",
+      "End": true
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "Comment": "Kịch bản 1 (Tuần 1 PoC): Luồng Pass qua 4 trạng thái đơn hàng",
+  "StartAt": "Placed",
+  "States": {
+    "Placed": {
+      "Type": "Pass",
+      "Result": "PLACED",
+      "ResultPath": "$.status",
+      "Next": "Accepted"
+    },
+    "Accepted": {
+      "Type": "Pass",
+      "Result": "ACCEPTED",
+      "ResultPath": "$.status",
+      "Next": "Delivering"
+    },
+    "Delivering": {
+      "Type": "Pass",
+      "Result": "DELIVERING",
+      "ResultPath": "$.status",
+      "Next": "Completed"
+    },
+    "Completed": {
+      "Type": "Pass",
+      "Result": "COMPLETED",
+      "ResultPath": "$.status",
+      "End": true
+    }
+  }
+}

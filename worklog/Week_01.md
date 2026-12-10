@@ -52,10 +52,18 @@
 * Trạng thái: `[x] Hoàn thành`
 
 ### 6. Dựng Step Functions PoC, SNS, SQS/DLQ và VPC
-* Trạng thái: `[ ] Chưa làm`
+* Ngày: `11/12/2026`
+* Thời lượng: `2.0 giờ`
+* Nội dung đã làm:
+  * Tạo SNS Topic `fooddelivery-order-events` (Standard) và xác nhận Email Subscription `24110211@student.hcmute.edu.vn` (`Confirmed`).
+  * Tạo SQS `fooddelivery-ws-push-queue` gắn Dead-Letter Queue `fooddelivery-ws-push-dlq` (`maxReceiveCount = 3`).
+  * Tạo Lambda `fooddelivery-echo-poc` (`code/Week_01/lambda_echo.py`, `LabRole`) và State Machine Standard `fooddelivery-order-workflow-poc`, chạy thành công 3 kịch bản ASL (`tc01-pass-poc`, `tc02-invoke-lambda-poc`, `tc03-callback-timeout-fallback` đúng 45.129s chuyển sang nhánh fallback `CancelledTimeoutFallback`).
+  * Tạo VPC `fooddelivery-vpc-vpc` (`vpc-00be17b89c495b29a`) gồm 2 public subnet trên `us-east-1a` và `us-east-1b`, không NAT Gateway (`$0`), gắn tag `Project`/`Owner`.
+  * Lưu 5 ảnh minh chứng (`04a`, `04b`, `05a`, `05b`, `05c`).
+* Trạng thái: `[x] Hoàn thành`
 
 ### 7. Viết và validate khung IaC (SAM/CloudFormation)
 * Trạng thái: `[ ] Chưa làm`
 
 ## Tổng kết giờ làm tuần 1
-* Tổng giờ thực tế: `6.0 / 10.0 giờ` *(cập nhật sau mỗi bước)*
+* Tổng giờ thực tế: `8.0 / 10.0 giờ` *(cập nhật sau mỗi bước)*

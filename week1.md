@@ -53,7 +53,7 @@ Dựng thử (PoC) từng tài nguyên nền và khung IaC trên Learner Lab đ�
 * Tạo State Machine Standard (`fooddelivery-order-workflow-poc`, dùng `LabRole`) và chạy thử 3 kịch bản ASL: luồng `Pass`, gọi `Task: Invoke Lambda`, và chờ `Task: Callback (.waitForTaskToken)` có `Retry`/`Catch` chuyển sang nhánh fallback khi lỗi hoặc timeout.
 * Tạo VPC nền gồm 2 Subnet trên 2 AZ (`us-east-1a`, `us-east-1b`), gắn đủ tag và không tạo NAT Gateway để giữ chi phí bằng \$0.
 * Viết khung IaC (SAM / CloudFormation) tại `infra/template.yaml` với các tham số `Environment`, `ExistingLabRoleArn`, `Project`, `Owner`; chạy `validate` và kiểm tra không tạo IAM Role mới.
-* Kết quả thực tế: Đã xác minh môi trường Learner Lab (`Account ID: 533267012003`, region `us-east-1`, `LabRole ARN: arn:aws:iam::533267012003:role/LabRole`, chi phí `$0.00`). *(Đang tiếp tục triển khai SNS, SQS/DLQ, Step Functions, VPC và khung IaC).*
+* Kết quả thực tế: Đã xác minh môi trường Learner Lab (`Account ID: 533267012003`, region `us-east-1`, `LabRole ARN: arn:aws:iam::533267012003:role/LabRole`, chi phí `$0.00`), xác nhận SNS Email (`24110211@student.hcmute.edu.vn` - `Confirmed`), tạo SQS `fooddelivery-ws-push-queue` nối DLQ `fooddelivery-ws-push-dlq` (`maxReceiveCount=3`), chạy thành công 3 kịch bản Step Functions (`tc01-pass-poc`, `tc02-invoke-lambda-poc`, `tc03-callback-timeout-fallback` đúng 45.129s chuyển sang `CancelledTimeoutFallback`), và dựng VPC `fooddelivery-vpc-vpc` (`vpc-00be17b89c495b29a`) 2 Subnet trên `us-east-1a`/`us-east-1b` không NAT Gateway. *(Còn bước cuối: validate khung IaC tại `infra/template.yaml`).*
 
 ## 2. Chi tiết GitHub tuần 1
 
@@ -72,12 +72,22 @@ Thư mục lưu ảnh: https://github.com/minhhiu1586/Food_Delivery_Application_
 * S3 Bucket `fooddelivery-web-24110211` và kết quả upload `index.html`: [02b-s3-bucket-upload.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/02b-s3-bucket-upload.png)
 * WebSocket API `fooddelivery-ws` (stage `dev`, endpoint `wss://84pukm2ngk...`): [03a-websocket-api-stage.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/03a-websocket-api-stage.png)
 * Kết quả test WebSocket `$connect` -> `ping`/`pong` -> `$disconnect`: [03b-websocket-ping-pong.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/03b-websocket-ping-pong.png)
+* Step Functions `fooddelivery-order-workflow-poc` chạy thành công 3 kịch bản ASL: [04a-stepfunctions-3-executions.jpg](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/04a-stepfunctions-3-executions.jpg)
+* Step Functions Graph View kịch bản `.waitForTaskToken` timeout chuyển nhánh `CancelledTimeoutFallback`: [04b-stepfunctions-callback-fallback.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/04b-stepfunctions-callback-fallback.png)
+* SNS Topic `fooddelivery-order-events` và Email Subscription `Confirmed`: [05a-sns-confirmed.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/05a-sns-confirmed.png)
+* SQS `fooddelivery-ws-push-queue` và DLQ `fooddelivery-ws-push-dlq`: [05b-sqs-and-dlq.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/05b-sqs-and-dlq.png)
+* VPC `fooddelivery-vpc-vpc` (`vpc-00be17b89c495b29a`) 2 Subnet trên `us-east-1a` và `us-east-1b`: [05c-vpc-2-subnets.jpg](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/05c-vpc-2-subnets.jpg)
 * Sơ đồ kiến trúc Serverless tổng thể: [02-architecture.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/Diagram/02-architecture.png)
 * Sơ đồ vòng đời 4 trạng thái và nhánh fallback: [03-workflow-design.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/Diagram/03-workflow-design.png)
 * Danh sách 3 bảng DynamoDB (On-Demand, GSI `ByOrderId`): [02a-dynamodb-tables.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/02a-dynamodb-tables.png)
 * S3 Bucket `fooddelivery-web-24110211` và kết quả upload `index.html`: [02b-s3-bucket-upload.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/02b-s3-bucket-upload.png)
 * WebSocket API `fooddelivery-ws` (stage `dev`, endpoint `wss://84pukm2ngk...`): [03a-websocket-api-stage.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/03a-websocket-api-stage.png)
 * Kết quả test WebSocket `$connect` -> `ping`/`pong` -> `$disconnect`: [03b-websocket-ping-pong.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/03b-websocket-ping-pong.png)
+* Step Functions `fooddelivery-order-workflow-poc` chạy thành công 3 kịch bản ASL: [04a-stepfunctions-3-executions.jpg](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/04a-stepfunctions-3-executions.jpg)
+* Step Functions Graph View kịch bản `.waitForTaskToken` timeout chuyển nhánh `CancelledTimeoutFallback`: [04b-stepfunctions-callback-fallback.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/04b-stepfunctions-callback-fallback.png)
+* SNS Topic `fooddelivery-order-events` và Email Subscription `Confirmed`: [05a-sns-confirmed.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/05a-sns-confirmed.png)
+* SQS `fooddelivery-ws-push-queue` và DLQ `fooddelivery-ws-push-dlq`: [05b-sqs-and-dlq.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/05b-sqs-and-dlq.png)
+* VPC `fooddelivery-vpc-vpc` (`vpc-00be17b89c495b29a`) 2 Subnet trên `us-east-1a` và `us-east-1b`: [05c-vpc-2-subnets.jpg](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/05c-vpc-2-subnets.jpg)
 
 
 ### 2.3. Tài liệu thiết kế và sơ đồ kiến trúc
