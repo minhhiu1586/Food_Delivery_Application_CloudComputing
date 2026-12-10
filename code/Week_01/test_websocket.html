@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test WebSocket - FoodDeliveryRealtime (Week 1)</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 780px; margin: 32px auto; padding: 0 16px; color: #222; }
+    .row { display: flex; gap: 8px; margin-bottom: 12px; }
+    input { flex: 1; padding: 8px 10px; font-size: 14px; border: 1px solid #bbb; border-radius: 4px; }
+    button { padding: 8px 14px; font-size: 14px; cursor: pointer; border: 1px solid #333; background: #fff; border-radius: 4px; }
+    button:hover { background: #f0f0f0; }
+    #status { font-weight: bold; margin-bottom: 10px; }
+    #log { background: #111; color: #0f0; padding: 14px; height: 280px; overflow-y: auto; font-family: Consolas, monospace; font-size: 13px; border-radius: 4px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h2>FoodDeliveryRealtime - Kiểm thử WebSocket API (Tuần 1)</h2>
+  <p>Sinh viên: <strong>Nguyễn Minh Hiếu (24110211)</strong> | Region: <code>us-east-1</code></p>
+
+  <div class="row">
+    <input id="wsUrl" type="text" placeholder="Dán WebSocket URL vào đây (vd: wss://xxxx.execute-api.us-east-1.amazonaws.com/dev)" />
+  </div>
+  <div class="row">
+    <button onclick="connectWs()">1. Connect ($connect)</button>
+    <button onclick="sendPing()">2. Send Ping ($default)</button>
+    <button onclick="disconnectWs()">3. Disconnect ($disconnect)</button>
+    <button onclick="clearLog()">Xóa log</button>
+  </div>
+
+  <div id="status">Trạng thái: Chưa kết nối</div>
+  <div id="log"></div>
+
+  <script>
+    let ws = null;
+    const statusEl = document.getElementById("status");
+    const logEl = document.getElementById("log");
+
+    function appendLog(msg) {
+      const time = new Date().toLocaleTimeString("vi-VN");
+      logEl.textContent += `[${time}] ${msg}\n`;
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function connectWs() {
+      const base = document.getElementById("wsUrl").value.trim();
+      if (!base) return alert("Vui lòng nhập WebSocket URL (wss://.../dev)");
+      const sep = base.includes("?") ? "&" : "?";
+      const url = `${base}${sep}role=customer&userId=24110211&orderId=ORD-TEST-01`;
+      appendLog("Đang kết nối tới: " + url);
+      ws = new WebSocket(url);
+      ws.onopen = () => {
+        statusEl.textContent = "Trạng thái: Đã kết nối (OPEN)";
+        appendLog("CONNECTED thành công!");
+      };
+      ws.onmessage = (event) => {
+        appendLog("NHẬN TỪ SERVER: " + event.data);
+      };
+      ws.onerror = (err) => {
+        appendLog("LỖI WebSocket (xem Console F12 nếu cần)");
+      };
+      ws.onclose = (ev) => {
+        statusEl.textContent = `Trạng thái: Đã ngắt kết nối (code=${ev.code})`;
+        appendLog(`DISCONNECTED (code=${ev.code})`);
+      };
+    }
+
+    function sendPing() {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return alert("Hãy bấm Connect trước!");
+      const payload = JSON.stringify({ action: "ping", clientTime: new Date().toISOString() });
+      ws.send(payload);
+      appendLog("GỬI ĐI: " + payload);
+    }
+
+    function disconnectWs() {
+      if (ws) ws.close();
+    }
+
+    function clearLog() {
+      logEl.textContent = "";
+    }
+  </script>
+</body>
+</html>

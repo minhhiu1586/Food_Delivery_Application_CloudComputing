@@ -1,0 +1,13 @@
+{
+  "requestContext": {
+    "routeKey": "$connect",
+    "connectionId": "conn-test-001",
+    "domainName": "example.execute-api.us-east-1.amazonaws.com",
+    "stage": "dev"
+  },
+  "queryStringParameters": {
+    "role": "customer",
+    "userId": "24110211",
+    "orderId": "ORD-TEST-01"
+  }
+}
