@@ -30,8 +30,8 @@ Dựng thử (PoC) từng tài nguyên nền và khung IaC trên Learner Lab đ�
 #### 1. Thiết kế kiến trúc và luồng trạng thái
 * Tạo GitHub Repository (`Food_Delivery_Application_CloudComputing`).
 * Vẽ sơ đồ kiến trúc Serverless bằng Draw.io gồm S3, API Gateway WebSocket, Lambda, Step Functions, DynamoDB, SQS + DLQ, SNS, CloudWatch Dashboard và Alarms.
-* Vẽ luồng 4 trạng thái đơn hàng (`PLACED` -> `ACCEPTED` -> `DELIVERING` -> `COMPLETED`), nhánh lỗi/timeout fallback (`FAILED` / `CANCELLED`) và cách chống race condition bằng `version`, `eventId`.
-* Kết quả thực tế:
+* Vẽ luồng 4 trạng thái đơn hàng (`PLACED` -> `ACCEPTED` -> `DELIVERING` -> `COMPLETED`), nhánh lỗi/timeout fallback (`FAILED` / `CANCELLED_TIMEOUT`) và cách chống race condition bằng `version`, `eventId`.
+* Kết quả thực tế: Đã hoàn thành sơ đồ [architecture.drawio](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/Diagram/architecture.drawio), [workflow_states.drawio](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/Diagram/workflow_states.drawio), tài liệu schema [schema.md](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/docs/design/schema.md) và kế hoạch kiểm thử/load test 500 client [test-plan.md](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/docs/design/test-plan.md).
 
 #### 2. Cơ sở dữ liệu DynamoDB và Amazon S3
 * Tạo 3 bảng DynamoDB ở chế độ On-Demand và gắn tag `Project`, `Owner`:
@@ -39,7 +39,7 @@ Dựng thử (PoC) từng tài nguyên nền và khung IaC trên Learner Lab đ�
   * `fooddelivery-connections`: lưu `connectionId`, `orderId`, `role` (`customer`/`courier`); thêm GSI `ByOrderId` và bật TTL trên trường `expiresAt`.
   * `fooddelivery-workflow-tasks`: lưu `taskToken` của Step Functions để gọi `SendTaskSuccess` hoặc `SendTaskFailure`.
 * Tạo S3 bucket `fooddelivery-web-24110211` (bật Block Public Access, mã hóa SSE-S3, gắn tag) và tải lên file tĩnh `index.html`.
-* Kết quả thực tế: 
+* Kết quả thực tế:
 
 #### 3. Giao tiếp thời gian thực (API Gateway WebSocket và Lambda)
 * Tạo WebSocket API `fooddelivery-ws` với 3 route `$connect`, `$disconnect`, `$default` (stage `dev`).
@@ -47,13 +47,13 @@ Dựng thử (PoC) từng tài nguyên nền và khung IaC trên Learner Lab đ�
 * Kết quả thực tế:
 
 #### 4. Step Functions, SQS/DLQ, SNS, VPC và khung IaC
-* Kiểm tra quyền `LabRole` (ARN, trust policy) và ghi lại chi phí ban đầu trên Learner Lab vào `docs/design/lab-check.md`.
+* Kiểm tra quyền `LabRole` (`arn:aws:iam::533267012003:role/LabRole`), Account ID `533267012003`, region `us-east-1` và chi phí ban đầu (`$0.00`) vào [docs/design/lab-check.md](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/docs/design/lab-check.md).
 * Tạo SNS Topic `fooddelivery-order-events` (Standard) và xác nhận Email Subscription.
 * Tạo SQS Queue `fooddelivery-ws-push-queue` nối với Dead-Letter Queue `fooddelivery-ws-push-dlq` (`maxReceiveCount = 3`) để dùng cho cơ chế retry WebSocket ở tuần 2.
 * Tạo State Machine Standard (`fooddelivery-order-workflow-poc`, dùng `LabRole`) và chạy thử 3 kịch bản ASL: luồng `Pass`, gọi `Task: Invoke Lambda`, và chờ `Task: Callback (.waitForTaskToken)` có `Retry`/`Catch` chuyển sang nhánh fallback khi lỗi hoặc timeout.
 * Tạo VPC nền gồm 2 Subnet trên 2 AZ (`us-east-1a`, `us-east-1b`), gắn đủ tag và không tạo NAT Gateway để giữ chi phí bằng \$0.
 * Viết khung IaC (SAM / CloudFormation) tại `infra/template.yaml` với các tham số `Environment`, `ExistingLabRoleArn`, `Project`, `Owner`; chạy `validate` và kiểm tra không tạo IAM Role mới.
-* Kết quả thực tế: 
+* Kết quả thực tế: Đã xác minh môi trường Learner Lab (`Account ID: 533267012003`, region `us-east-1`, `LabRole ARN: arn:aws:iam::533267012003:role/LabRole`, chi phí `$0.00`). *(Đang tiếp tục triển khai SNS, SQS/DLQ, Step Functions, VPC và khung IaC).*
 
 ## 2. Chi tiết GitHub tuần 1
 
@@ -63,6 +63,9 @@ Dựng thử (PoC) từng tài nguyên nền và khung IaC trên Learner Lab đ�
 
 ### 2.2. Ảnh minh chứng tuần 1
 Thư mục lưu ảnh: https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/tree/main/evidence/Week_01
+
+* Kiểm tra tài khoản, Region `us-east-1` và chi phí ban đầu (`$0.00`): [01a-console-account-cost.jpg](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/01a-console-account-cost.jpg)
+* Kiểm tra IAM `LabRole` (ARN và thời gian phiên lab): [01-lab-context-and-role.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/01-lab-context-and-role.png)
 
 
 ### 2.3. Tài liệu thiết kế và sơ đồ kiến trúc
