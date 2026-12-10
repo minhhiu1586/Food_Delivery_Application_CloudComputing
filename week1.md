@@ -52,8 +52,8 @@ Dựng thử (PoC) từng tài nguyên nền và khung IaC trên Learner Lab đ�
 * Tạo SQS Queue `fooddelivery-ws-push-queue` nối với Dead-Letter Queue `fooddelivery-ws-push-dlq` (`maxReceiveCount = 3`) để dùng cho cơ chế retry WebSocket ở tuần 2.
 * Tạo State Machine Standard (`fooddelivery-order-workflow-poc`, dùng `LabRole`) và chạy thử 3 kịch bản ASL: luồng `Pass`, gọi `Task: Invoke Lambda`, và chờ `Task: Callback (.waitForTaskToken)` có `Retry`/`Catch` chuyển sang nhánh fallback khi lỗi hoặc timeout.
 * Tạo VPC nền gồm 2 Subnet trên 2 AZ (`us-east-1a`, `us-east-1b`), gắn đủ tag và không tạo NAT Gateway để giữ chi phí bằng \$0.
-* Viết khung IaC (SAM / CloudFormation) tại `infra/template.yaml` với các tham số `Environment`, `ExistingLabRoleArn`, `Project`, `Owner`; chạy `validate` và kiểm tra không tạo IAM Role mới.
-* Kết quả thực tế: Đã xác minh môi trường Learner Lab (`Account ID: 533267012003`, region `us-east-1`, `LabRole ARN: arn:aws:iam::533267012003:role/LabRole`, chi phí `$0.00`), xác nhận SNS Email (`24110211@student.hcmute.edu.vn` - `Confirmed`), tạo SQS `fooddelivery-ws-push-queue` nối DLQ `fooddelivery-ws-push-dlq` (`maxReceiveCount=3`), chạy thành công 3 kịch bản Step Functions (`tc01-pass-poc`, `tc02-invoke-lambda-poc`, `tc03-callback-timeout-fallback` đúng 45.129s chuyển sang `CancelledTimeoutFallback`), và dựng VPC `fooddelivery-vpc-vpc` (`vpc-00be17b89c495b29a`) 2 Subnet trên `us-east-1a`/`us-east-1b` không NAT Gateway. *(Còn bước cuối: validate khung IaC tại `infra/template.yaml`).*
+* Viết khung IaC (CloudFormation YAML) tại [infra/template.yaml](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/infra/template.yaml) với các tham số `Environment`, `ExistingLabRoleArn`, `Project`, `Owner`; validate, deploy thử stack `fooddelivery-foundation-dev` (không tạo IAM Role mới) và kiểm tra cleanup.
+* Kết quả thực tế: Đã xác minh môi trường Learner Lab (`Account ID: 533267012003`, region `us-east-1`, `LabRole ARN: arn:aws:iam::533267012003:role/LabRole`, chi phí `$0.00`), xác nhận SNS Email (`24110211@student.hcmute.edu.vn` - `Confirmed`), tạo SQS `fooddelivery-ws-push-queue` nối DLQ `fooddelivery-ws-push-dlq` (`maxReceiveCount=3`), chạy thành công 3 kịch bản Step Functions (`tc01-pass-poc`, `tc02-invoke-lambda-poc`, `tc03-callback-timeout-fallback` đúng 45.129s chuyển sang `CancelledTimeoutFallback`), dựng VPC `fooddelivery-vpc-vpc` (`vpc-00be17b89c495b29a`) 2 Subnet trên `us-east-1a`/`us-east-1b` không NAT Gateway, và triển khai thành công CloudFormation Stack `fooddelivery-foundation-dev` (`CREATE_COMPLETE` 4 tài nguyên bằng `LabRole`, sau đó xóa sạch `DELETE_COMPLETE`). Minh chứng: [04a-stepfunctions-3-executions.jpg](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/04a-stepfunctions-3-executions.jpg), [04b-stepfunctions-callback-fallback.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/04b-stepfunctions-callback-fallback.png), [05a-sns-confirmed.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/05a-sns-confirmed.png), [05b-sqs-and-dlq.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/05b-sqs-and-dlq.png), [05c-vpc-2-subnets.jpg](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/05c-vpc-2-subnets.jpg), [06a-iac-stack-create.jpg](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/06a-iac-stack-create.jpg), [06b-iac-stack-cleanup.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/06b-iac-stack-cleanup.png).
 
 ## 2. Chi tiết GitHub tuần 1
 
@@ -77,17 +77,8 @@ Thư mục lưu ảnh: https://github.com/minhhiu1586/Food_Delivery_Application_
 * SNS Topic `fooddelivery-order-events` và Email Subscription `Confirmed`: [05a-sns-confirmed.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/05a-sns-confirmed.png)
 * SQS `fooddelivery-ws-push-queue` và DLQ `fooddelivery-ws-push-dlq`: [05b-sqs-and-dlq.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/05b-sqs-and-dlq.png)
 * VPC `fooddelivery-vpc-vpc` (`vpc-00be17b89c495b29a`) 2 Subnet trên `us-east-1a` và `us-east-1b`: [05c-vpc-2-subnets.jpg](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/05c-vpc-2-subnets.jpg)
-* Sơ đồ kiến trúc Serverless tổng thể: [02-architecture.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/Diagram/02-architecture.png)
-* Sơ đồ vòng đời 4 trạng thái và nhánh fallback: [03-workflow-design.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/Diagram/03-workflow-design.png)
-* Danh sách 3 bảng DynamoDB (On-Demand, GSI `ByOrderId`): [02a-dynamodb-tables.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/02a-dynamodb-tables.png)
-* S3 Bucket `fooddelivery-web-24110211` và kết quả upload `index.html`: [02b-s3-bucket-upload.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/02b-s3-bucket-upload.png)
-* WebSocket API `fooddelivery-ws` (stage `dev`, endpoint `wss://84pukm2ngk...`): [03a-websocket-api-stage.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/03a-websocket-api-stage.png)
-* Kết quả test WebSocket `$connect` -> `ping`/`pong` -> `$disconnect`: [03b-websocket-ping-pong.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/03b-websocket-ping-pong.png)
-* Step Functions `fooddelivery-order-workflow-poc` chạy thành công 3 kịch bản ASL: [04a-stepfunctions-3-executions.jpg](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/04a-stepfunctions-3-executions.jpg)
-* Step Functions Graph View kịch bản `.waitForTaskToken` timeout chuyển nhánh `CancelledTimeoutFallback`: [04b-stepfunctions-callback-fallback.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/04b-stepfunctions-callback-fallback.png)
-* SNS Topic `fooddelivery-order-events` và Email Subscription `Confirmed`: [05a-sns-confirmed.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/05a-sns-confirmed.png)
-* SQS `fooddelivery-ws-push-queue` và DLQ `fooddelivery-ws-push-dlq`: [05b-sqs-and-dlq.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/05b-sqs-and-dlq.png)
-* VPC `fooddelivery-vpc-vpc` (`vpc-00be17b89c495b29a`) 2 Subnet trên `us-east-1a` và `us-east-1b`: [05c-vpc-2-subnets.jpg](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/05c-vpc-2-subnets.jpg)
+* CloudFormation Stack `fooddelivery-foundation-dev` triển khai thành công (`CREATE_COMPLETE` 4 tài nguyên bằng `LabRole`): [06a-iac-stack-create.jpg](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/06a-iac-stack-create.jpg)
+* CloudFormation Stack `fooddelivery-foundation-dev` xóa sạch sau khi kiểm thử (`DELETE_COMPLETE`): [06b-iac-stack-cleanup.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/06b-iac-stack-cleanup.png)
 
 
 ### 2.3. Tài liệu thiết kế và sơ đồ kiến trúc
@@ -99,7 +90,7 @@ Thư mục lưu ảnh: https://github.com/minhhiu1586/Food_Delivery_Application_
 
 ### 2.5. Cấu hình Step Functions và IaC
 * Step Functions ASL (`config/Week_01/`): https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/tree/main/config/Week_01
-* Khung SAM / CloudFormation (`infra/`): https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/tree/main/infra
+* Khung CloudFormation YAML (`infra/`): https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/tree/main/infra
 
 ### 2.6. Dữ liệu mẫu kiểm thử
 * JSON mẫu test Lambda, DynamoDB, Step Functions (`samples/Week_01/`): https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/tree/main/samples/Week_01 (gồm `test_connect.json`, `test_disconnect.json`, `order_sample.dynamodb.json`, `sfn_execution_input.json`)
@@ -107,22 +98,23 @@ Thư mục lưu ảnh: https://github.com/minhhiu1586/Food_Delivery_Application_
 
 ## 3. AI hỗ trợ
 
-### Lần 1: Lập kế hoạch và khung triển khai tuần 1
-
-**Công cụ:** ChatGPT / Google Antigravity
+### Google Antigravity — Gemini 4 Neon
 
 **PROMPT**
-> Đọc repository tham khảo của đợt trước và các yêu cầu môn Điện toán đám mây đợt 2 (gồm yêu cầu cốt lõi và 4 yêu cầu nâng cao: load test 500 client / 1.000 event, CloudWatch Dashboard & SNS Alarms, SQS/DLQ + Step Functions fallback + DR Plan, IaC đa môi trường & Observability). Tôi làm nhóm 1 người, giúp tôi phân tích cấu trúc dự án phù hợp và lập kế hoạch công việc chi tiết cho tuần 1 bám sát quy định AWS Learner Lab (`us-east-1`, `LabRole`, gắn tag `Project`/`Owner`).
+> Giả sử bạn là giảng viên Điện toán đám mây đang hướng dẫn mình làm đồ án "Food delivery application: real-time order status tracking" (nhóm 1 người, đợt 2 HK1 2026-2027). Hiện tại là tuần 1, mình cần lập kế hoạch chi tiết, thiết kế kiến trúc đáp ứng yêu cầu cốt lõi (Step Functions dùng LabRole, API Gateway WebSocket, Lambda, DynamoDB, SNS, S3, VPC) và chuẩn bị nền tảng cho 4 yêu cầu nâng cao (load test >= 500 client / 1.000 event, CloudWatch Dashboard & SNS Alarms, SQS/DLQ + Step Functions fallback + DR Plan, IaC đa môi trường & Observability). Hãy giúp mình lên khung công việc tuần 1, cấu trúc thư mục GitHub và gợi ý mẫu cấu hình PoC để tham khảo.
 
 **AI TẠO RA**
-* Phân tích cấu trúc thư mục và kiến trúc 7 thành phần của bài tham khảo đợt 15 (S3, API Gateway WebSocket, Lambda, Step Functions, DynamoDB, SNS).
-* Đề xuất cấu trúc thư mục gọn cho nhóm 1 người (bỏ chia nhánh theo 2 thành viên) và lộ trình chia nhỏ commit theo từng đầu việc.
-* Gợi ý bổ sung các thành phần cho yêu cầu nâng cao đợt 2: SQS + Dead-Letter Queue cho retry WebSocket, nhánh `Retry`/`Catch` fallback trong Step Functions và khung IaC dùng tham số `ExistingLabRoleArn`.
-* Đề xuất danh sách 6 ảnh minh chứng tuần 1 cần chụp kèm Account ID, Region và thời gian.
+* Đề xuất cấu trúc thư mục repository tối ưu cho nhóm 1 người (`Diagram/`, `docs/design/`, `code/Week_01/`, `config/Week_01/`, `infra/`, `samples/Week_01/`, `evidence/Week_01/`, `worklog/`) và lộ trình chia nhỏ commit theo từng đầu việc.
+* Gợi ý kiến trúc Serverless thời gian thực gồm S3 (tài nguyên tĩnh), API Gateway WebSocket (`$connect`, `$disconnect`, `$default`, `@connections`), Lambda xử lý & điều phối, Step Functions Standard chờ callback (`.waitForTaskToken`), 3 bảng DynamoDB (`Orders`, `Connections` có GSI `ByOrderId` & TTL `expiresAt`, `WorkflowTasks`), SQS + Dead-Letter Queue (retry WebSocket lỗi tối đa 3 lần), SNS Standard và CloudWatch Dashboard/Alarms.
+* Đề xuất vòng đời 4 trạng thái đơn hàng (`PLACED` -> `ACCEPTED` -> `DELIVERING` -> `COMPLETED`) kèm 2 nhánh fallback (`CANCELLED_TIMEOUT`, `FAILED`) và cơ chế chống tranh chấp bằng `version` (Conditional Write), chống trùng bằng `eventId`.
+* Gợi ý các đoạn mã kiểm thử nền tảng (PoC) để tham khảo: `lambda_ws_foundation.py`, `test_websocket.html`, `lambda_echo.py`, 3 file ASL mẫu (`01_pass_poc.asl.json`, `02_invoke_lambda_poc.asl.json`, `03_callback_fallback_poc.asl.json`) và khung CloudFormation `infra/template.yaml` dùng tham số `ExistingLabRoleArn`.
+* Hướng dẫn danh sách tài nguyên cần dựng trên AWS Learner Lab (`us-east-1`, `LabRole`, gắn tag `Project = FoodDeliveryRealtime`, `Owner = 24110211`) và tiêu chuẩn chụp ảnh minh chứng không cắt (thấy Account ID, Region, thời gian).
 
 **SV ĐÃ SỬA**
-* Rà soát lại toàn bộ kế hoạch tuần 1, lược bỏ phần phân chia theo ngày/buổi và bảng lộ trình 4 tuần thừa ra khỏi `week1.md` để tập trung đúng vào nội dung tuần 1.
-* Điền thông tin cá nhân (`Nguyễn Minh Hiếu - 24110211`), mã lớp học phần (`261CLCO332779_01`), đường dẫn GitHub thật và thống nhất quy ước commit bằng tiếng Việt có dấu.
-* Tự kiểm tra cấu hình Git local, khởi tạo khung thư mục dự án, chốt tên tài nguyên AWS (`fooddelivery-orders`, `fooddelivery-connections`, `fooddelivery-workflow-tasks`, `fooddelivery-web-24110211`...) và tự kiểm soát trạng thái tiến độ thực tế (không dùng dữ liệu hay ảnh từ bài mẫu).
-
-*(Các lần hỏi AI hỗ trợ xử lý lỗi hoặc kiểm tra cấu hình AWS trong quá trình làm thực tế ở các bước tiếp theo sẽ được ghi bổ sung tiếp tại đây theo đúng cấu trúc PROMPT / AI TẠO RA / SV ĐÃ SỬA).*
+* Biên tập và rút gọn lại toàn bộ nội dung `week1.md` và `README.md` cho ngắn gọn, đúng trọng tâm tuần 1; loại bỏ các bảng chia ngày/lộ trình 4 tuần thừa và chuẩn hóa văn phong báo cáo cá nhân.
+* Điều chỉnh lại sơ đồ kiến trúc và sơ đồ trạng thái sang bố cục ngang đen trắng tối giản (tách biệt với bố cục dọc của bài tham khảo) để thể hiện rõ luồng dữ liệu và khối `AWS Cloud (us-east-1 | LabRole)`.
+* Trực tiếp thao tác trên AWS Academy Learner Lab: hoàn thành kiểm tra môi trường (`Account ID: 533267012003`, `LabRole ARN`, chi phí `$0.00`), tự tạo và kiểm tra từng tài nguyên thực tế trên AWS Console (3 bảng DynamoDB On-Demand + GSI `ByOrderId` + TTL `expiresAt`, S3 Bucket `fooddelivery-web-24110211` + SSE-S3, Lambda `fooddelivery-ws-foundation` & `fooddelivery-echo-poc`).
+* Trực tiếp triển khai WebSocket API `fooddelivery-ws` (`wss://84pukm2ngk.execute-api.us-east-1.amazonaws.com/dev/`) và kiểm thử thành công luồng `$connect` -> `ping`/`pong` -> `$disconnect`.
+* Trực tiếp xác nhận Email Subscription SNS (`24110211@student.hcmute.edu.vn`), tạo SQS + DLQ (`maxReceiveCount = 3`), chạy đủ 3 kịch bản Step Functions (`tc01-pass-poc`, `tc02-invoke-lambda-poc`, `tc03-callback-timeout-fallback` quan sát timeout 45.129s chuyển sang `CancelledTimeoutFallback`), dựng VPC `fooddelivery-vpc-vpc` 2 Subnet không NAT Gateway.
+* Trực tiếp upload `infra/template.yaml` lên CloudFormation Console triển khai stack `fooddelivery-foundation-dev` (`CREATE_COMPLETE` 4 tài nguyên bằng `LabRole`, xác nhận không sinh IAM Role mới), sau đó xóa stack kiểm chứng cleanup (`DELETE_COMPLETE`).
+* Tự rà soát, đối chiếu toàn bộ 11 ảnh minh chứng không cắt với nội dung báo cáo, quản lý và gộp gọn lịch sử commit bằng tiếng Việt trên GitHub.

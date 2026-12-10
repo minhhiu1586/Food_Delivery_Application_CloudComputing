@@ -62,8 +62,15 @@
   * Lưu 5 ảnh minh chứng (`04a`, `04b`, `05a`, `05b`, `05c`).
 * Trạng thái: `[x] Hoàn thành`
 
-### 7. Viết và validate khung IaC (SAM/CloudFormation)
-* Trạng thái: `[ ] Chưa làm`
+### 7. Viết và kiểm thử khung IaC (CloudFormation YAML) và chốt tuần 1
+* Ngày: `11/12/2026`
+* Thời lượng: `1.5 giờ`
+* Nội dung đã làm:
+  * Viết khung CloudFormation `infra/template.yaml` với 4 tham số (`Environment`, `ExistingLabRoleArn`, `Project`, `Owner`), không tạo IAM Role mới.
+  * Upload và triển khai thành công stack `fooddelivery-foundation-dev` (`CREATE_COMPLETE` 4 tài nguyên: `OrderEventsTopic`, `OrderWorkflowSkeleton`, `WsPushDeadLetterQueue`, `WsPushQueue` dùng `LabRole`).
+  * Xóa stack kiểm chứng cleanup (`DELETE_COMPLETE`), lưu 2 ảnh minh chứng `06a-iac-stack-create.jpg` và `06b-iac-stack-cleanup.png`.
+  * Rà soát toàn bộ link/file trong `week1.md`, `README.md`, `docs/design/` và hoàn thiện khai báo AI hỗ trợ.
+* Trạng thái: `[x] Hoàn thành`
 
 ## Tổng kết giờ làm tuần 1
-* Tổng giờ thực tế: `8.0 / 10.0 giờ` *(cập nhật sau mỗi bước)*
+* Tổng giờ thực tế: `9.5 / 10.0 giờ` *(đạt và vượt mức tối thiểu 8.0 giờ/tuần)*

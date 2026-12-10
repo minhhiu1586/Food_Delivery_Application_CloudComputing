@@ -1,0 +1,123 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  FoodDeliveryRealtime - Week 1 CloudFormation IaC Skeleton (Multi-environment, uses ExistingLabRoleArn, no new IAM roles).
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - staging
+      - prod
+    Description: Deployment environment name.
+
+  ExistingLabRoleArn:
+    Type: String
+    Default: arn:aws:iam::533267012003:role/LabRole
+    Description: Existing AWS Academy Learner Lab LabRole ARN (no IAM roles are created by this template).
+
+  Project:
+    Type: String
+    Default: FoodDeliveryRealtime
+    Description: Required Project tag value.
+
+  Owner:
+    Type: String
+    Default: "24110211"
+    Description: Required Owner tag value (Student ID).
+
+Resources:
+  WsPushDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub "fooddelivery-iac-ws-dlq-${Environment}"
+      MessageRetentionPeriod: 1209600
+      Tags:
+        - Key: Project
+          Value: !Ref Project
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Environment
+          Value: !Ref Environment
+
+  WsPushQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub "fooddelivery-iac-ws-queue-${Environment}"
+      VisibilityTimeout: 60
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt WsPushDeadLetterQueue.Arn
+        maxReceiveCount: 3
+      Tags:
+        - Key: Project
+          Value: !Ref Project
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Environment
+          Value: !Ref Environment
+
+  OrderEventsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub "fooddelivery-iac-events-${Environment}"
+      Tags:
+        - Key: Project
+          Value: !Ref Project
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Environment
+          Value: !Ref Environment
+
+  OrderWorkflowSkeleton:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      StateMachineName: !Sub "fooddelivery-iac-workflow-${Environment}"
+      StateMachineType: STANDARD
+      RoleArn: !Ref ExistingLabRoleArn
+      DefinitionString: |
+        {
+          "Comment": "FoodDeliveryRealtime IaC Skeleton (Week 1)",
+          "StartAt": "Placed",
+          "States": {
+            "Placed": {
+              "Type": "Pass",
+              "Result": "PLACED",
+              "ResultPath": "$.status",
+              "Next": "Completed"
+            },
+            "Completed": {
+              "Type": "Pass",
+              "Result": "COMPLETED",
+              "ResultPath": "$.status",
+              "End": true
+            }
+          }
+        }
+      Tags:
+        - Key: Project
+          Value: !Ref Project
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Environment
+          Value: !Ref Environment
+
+Outputs:
+  EnvironmentName:
+    Description: Deployed environment
+    Value: !Ref Environment
+  LabRoleUsed:
+    Description: Existing LabRole ARN used (no new IAM role created)
+    Value: !Ref ExistingLabRoleArn
+  WsPushQueueUrl:
+    Description: SQS Queue URL
+    Value: !Ref WsPushQueue
+  WsPushDlqArn:
+    Description: SQS Dead-Letter Queue ARN
+    Value: !GetAtt WsPushDeadLetterQueue.Arn
+  OrderEventsTopicArn:
+    Description: SNS Topic ARN
+    Value: !Ref OrderEventsTopic
+  WorkflowSkeletonArn:
+    Description: Step Functions Skeleton ARN
+    Value: !Ref OrderWorkflowSkeleton
