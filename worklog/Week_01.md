@@ -43,7 +43,13 @@
 * Trạng thái: `[x] Hoàn thành`
 
 ### 5. Dựng WebSocket API và Lambda nền
-* Trạng thái: `[ ] Chưa làm`
+* Ngày: `11/12/2026`
+* Thời lượng: `1.5 giờ`
+* Nội dung đã làm:
+  * Tạo Lambda `fooddelivery-ws-foundation` (Python 3.13, `LabRole`, gắn tag `Project`/`Owner`), dán mã `code/Week_01/lambda_ws_foundation.py` và test độc lập với `test_connect.json`, `test_disconnect.json`.
+  * Tạo API Gateway WebSocket `fooddelivery-ws` với 3 route `$connect`, `$disconnect`, `$default` (stage `dev`, endpoint `wss://84pukm2ngk.execute-api.us-east-1.amazonaws.com/dev/`).
+  * Kiểm thử thành công `Connect -> Ping -> Pong -> Disconnect` qua `test_websocket.html` (`connectionId: gjaRji_v5QAYKEi1gA==`, `traceId: trace-a63d350763c9`) và lưu 2 ảnh minh chứng `03a-websocket-api-stage.png`, `03b-websocket-ping-pong.png`.
+* Trạng thái: `[x] Hoàn thành`
 
 ### 6. Dựng Step Functions PoC, SNS, SQS/DLQ và VPC
 * Trạng thái: `[ ] Chưa làm`
@@ -52,4 +58,4 @@
 * Trạng thái: `[ ] Chưa làm`
 
 ## Tổng kết giờ làm tuần 1
-* Tổng giờ thực tế: `4.5 / 10.0 giờ` *(cập nhật sau mỗi bước)*
+* Tổng giờ thực tế: `6.0 / 10.0 giờ` *(cập nhật sau mỗi bước)*

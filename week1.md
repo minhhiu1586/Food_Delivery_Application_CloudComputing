@@ -44,7 +44,7 @@ Dựng thử (PoC) từng tài nguyên nền và khung IaC trên Learner Lab đ�
 #### 3. Giao tiếp thời gian thực (API Gateway WebSocket và Lambda)
 * Tạo WebSocket API `fooddelivery-ws` với 3 route `$connect`, `$disconnect`, `$default` (stage `dev`).
 * Gắn Lambda `fooddelivery-ws-foundation` (Python 3.13, dùng `LabRole`) để lưu `connectionId` vào `fooddelivery-connections` lúc `$connect`, xóa lúc `$disconnect`, trả lời `ping` -> `pong` qua `test_websocket.html` và ghi JSON log lên CloudWatch Logs.
-* Kết quả thực tế:
+* Kết quả thực tế: Đã triển khai thành công WebSocket API `fooddelivery-ws` (stage `dev`, endpoint `wss://84pukm2ngk.execute-api.us-east-1.amazonaws.com/dev/`) nối với Lambda `fooddelivery-ws-foundation`. Test trực tiếp trên `test_websocket.html` nhận phản hồi `pong` (`connectionId: gjaRji_v5QAYKEi1gA==`, `traceId: trace-a63d350763c9`) và ngắt kết nối sạch. Minh chứng: [03a-websocket-api-stage.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/03a-websocket-api-stage.png), [03b-websocket-ping-pong.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/03b-websocket-ping-pong.png).
 
 #### 4. Step Functions, SQS/DLQ, SNS, VPC và khung IaC
 * Kiểm tra quyền `LabRole` (`arn:aws:iam::533267012003:role/LabRole`), Account ID `533267012003`, region `us-east-1` và chi phí ban đầu (`$0.00`) vào [docs/design/lab-check.md](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/docs/design/lab-check.md).
@@ -70,10 +70,14 @@ Thư mục lưu ảnh: https://github.com/minhhiu1586/Food_Delivery_Application_
 * Sơ đồ vòng đời 4 trạng thái và nhánh fallback: [03-workflow-design.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/Diagram/03-workflow-design.png)
 * Danh sách 3 bảng DynamoDB (On-Demand, GSI `ByOrderId`): [02a-dynamodb-tables.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/02a-dynamodb-tables.png)
 * S3 Bucket `fooddelivery-web-24110211` và kết quả upload `index.html`: [02b-s3-bucket-upload.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/02b-s3-bucket-upload.png)
+* WebSocket API `fooddelivery-ws` (stage `dev`, endpoint `wss://84pukm2ngk...`): [03a-websocket-api-stage.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/03a-websocket-api-stage.png)
+* Kết quả test WebSocket `$connect` -> `ping`/`pong` -> `$disconnect`: [03b-websocket-ping-pong.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/03b-websocket-ping-pong.png)
 * Sơ đồ kiến trúc Serverless tổng thể: [02-architecture.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/Diagram/02-architecture.png)
 * Sơ đồ vòng đời 4 trạng thái và nhánh fallback: [03-workflow-design.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/Diagram/03-workflow-design.png)
 * Danh sách 3 bảng DynamoDB (On-Demand, GSI `ByOrderId`): [02a-dynamodb-tables.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/02a-dynamodb-tables.png)
 * S3 Bucket `fooddelivery-web-24110211` và kết quả upload `index.html`: [02b-s3-bucket-upload.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/02b-s3-bucket-upload.png)
+* WebSocket API `fooddelivery-ws` (stage `dev`, endpoint `wss://84pukm2ngk...`): [03a-websocket-api-stage.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/03a-websocket-api-stage.png)
+* Kết quả test WebSocket `$connect` -> `ping`/`pong` -> `$disconnect`: [03b-websocket-ping-pong.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/03b-websocket-ping-pong.png)
 
 
 ### 2.3. Tài liệu thiết kế và sơ đồ kiến trúc
