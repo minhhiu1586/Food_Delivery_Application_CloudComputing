@@ -1,0 +1,22 @@
+{
+  "orderId": { "S": "ORD-20261211-0001" },
+  "customerId": { "S": "CUST-001" },
+  "courierId": { "NULL": true },
+  "status": { "S": "PLACED" },
+  "version": { "N": "1" },
+  "lastEventId": { "S": "evt-init-0001" },
+  "traceId": { "S": "trace-ord-20261211-0001" },
+  "items": {
+    "L": [
+      {
+        "M": {
+          "name": { "S": "Cơm tấm sườn bì chả" },
+          "qty": { "N": "1" },
+          "price": { "N": "45000" }
+        }
+      }
+    ]
+  },
+  "createdAt": { "S": "2026-12-11T01:15:00+07:00" },
+  "updatedAt": { "S": "2026-12-11T01:15:00+07:00" }
+}

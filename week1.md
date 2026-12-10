@@ -31,7 +31,7 @@ Dựng thử (PoC) từng tài nguyên nền và khung IaC trên Learner Lab đ�
 * Tạo GitHub Repository (`Food_Delivery_Application_CloudComputing`).
 * Vẽ sơ đồ kiến trúc Serverless bằng Draw.io gồm S3, API Gateway WebSocket, Lambda, Step Functions, DynamoDB, SQS + DLQ, SNS, CloudWatch Dashboard và Alarms.
 * Vẽ luồng 4 trạng thái đơn hàng (`PLACED` -> `ACCEPTED` -> `DELIVERING` -> `COMPLETED`), nhánh lỗi/timeout fallback (`FAILED` / `CANCELLED_TIMEOUT`) và cách chống race condition bằng `version`, `eventId`.
-* Kết quả thực tế: Đã hoàn thành sơ đồ [architecture.drawio](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/Diagram/architecture.drawio), [workflow_states.drawio](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/Diagram/workflow_states.drawio), tài liệu schema [schema.md](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/docs/design/schema.md) và kế hoạch kiểm thử/load test 500 client [test-plan.md](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/docs/design/test-plan.md).
+* Kết quả thực tế: Đã hoàn thành sơ đồ kiến trúc [02-architecture.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/Diagram/02-architecture.png), sơ đồ luồng trạng thái [03-workflow-design.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/Diagram/03-workflow-design.png) (kèm file gốc `.drawio`), tài liệu schema [schema.md](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/docs/design/schema.md) và kế hoạch kiểm thử/load test 500 client [test-plan.md](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/docs/design/test-plan.md).
 
 #### 2. Cơ sở dữ liệu DynamoDB và Amazon S3
 * Tạo 3 bảng DynamoDB ở chế độ On-Demand và gắn tag `Project`, `Owner`:
@@ -39,7 +39,7 @@ Dựng thử (PoC) từng tài nguyên nền và khung IaC trên Learner Lab đ�
   * `fooddelivery-connections`: lưu `connectionId`, `orderId`, `role` (`customer`/`courier`); thêm GSI `ByOrderId` và bật TTL trên trường `expiresAt`.
   * `fooddelivery-workflow-tasks`: lưu `taskToken` của Step Functions để gọi `SendTaskSuccess` hoặc `SendTaskFailure`.
 * Tạo S3 bucket `fooddelivery-web-24110211` (bật Block Public Access, mã hóa SSE-S3, gắn tag) và tải lên file tĩnh `index.html`.
-* Kết quả thực tế:
+* Kết quả thực tế: Đã tạo thành công 3 bảng DynamoDB ở chế độ On-Demand (`fooddelivery-orders`, `fooddelivery-connections` có GSI `ByOrderId` và TTL `expiresAt`, `fooddelivery-workflow-tasks`) và S3 bucket `s3://fooddelivery-web-24110211` (upload thành công `index.html` 947.0 B, gắn đủ tag `Project`/`Owner`). Minh chứng: [02a-dynamodb-tables.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/02a-dynamodb-tables.png), [02b-s3-bucket-upload.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/02b-s3-bucket-upload.png).
 
 #### 3. Giao tiếp thời gian thực (API Gateway WebSocket và Lambda)
 * Tạo WebSocket API `fooddelivery-ws` với 3 route `$connect`, `$disconnect`, `$default` (stage `dev`).
@@ -65,7 +65,15 @@ Dựng thử (PoC) từng tài nguyên nền và khung IaC trên Learner Lab đ�
 Thư mục lưu ảnh: https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/tree/main/evidence/Week_01
 
 * Kiểm tra tài khoản, Region `us-east-1` và chi phí ban đầu (`$0.00`): [01a-console-account-cost.jpg](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/01a-console-account-cost.jpg)
-* Kiểm tra IAM `LabRole` (ARN và thời gian phiên lab): [01-lab-context-and-role.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/01-lab-context-and-role.png)
+* Kiểm tra IAM `LabRole` (ARN và thời gian phiên lab): [01-lab-context-and-role.jpg](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/01-lab-context-and-role.jpg)
+* Sơ đồ kiến trúc Serverless tổng thể: [02-architecture.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/Diagram/02-architecture.png)
+* Sơ đồ vòng đời 4 trạng thái và nhánh fallback: [03-workflow-design.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/Diagram/03-workflow-design.png)
+* Danh sách 3 bảng DynamoDB (On-Demand, GSI `ByOrderId`): [02a-dynamodb-tables.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/02a-dynamodb-tables.png)
+* S3 Bucket `fooddelivery-web-24110211` và kết quả upload `index.html`: [02b-s3-bucket-upload.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/02b-s3-bucket-upload.png)
+* Sơ đồ kiến trúc Serverless tổng thể: [02-architecture.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/Diagram/02-architecture.png)
+* Sơ đồ vòng đời 4 trạng thái và nhánh fallback: [03-workflow-design.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/Diagram/03-workflow-design.png)
+* Danh sách 3 bảng DynamoDB (On-Demand, GSI `ByOrderId`): [02a-dynamodb-tables.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/02a-dynamodb-tables.png)
+* S3 Bucket `fooddelivery-web-24110211` và kết quả upload `index.html`: [02b-s3-bucket-upload.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_01/02b-s3-bucket-upload.png)
 
 
 ### 2.3. Tài liệu thiết kế và sơ đồ kiến trúc

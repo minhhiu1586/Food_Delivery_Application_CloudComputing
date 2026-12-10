@@ -21,7 +21,7 @@
 * Nội dung đã làm:
   * Khởi động AWS Academy Learner Lab, đăng nhập AWS Management Console tại region `us-east-1`.
   * Ghi nhận Account ID `533267012003`, ARN `arn:aws:iam::533267012003:role/LabRole`, chi phí hiện tại `$0.00` và ràng buộc không tạo IAM Role mới.
-  * Viết báo cáo kiểm tra `docs/design/lab-check.md` và lưu ảnh minh chứng `evidence/Week_01/01-lab-context-and-role.png`, `evidence/Week_01/01a-console-account-cost.jpg`.
+  * Viết báo cáo kiểm tra `docs/design/lab-check.md` và lưu ảnh minh chứng `evidence/Week_01/01-lab-context-and-role.jpg`, `evidence/Week_01/01a-console-account-cost.jpg`.
 * Trạng thái: `[x] Hoàn thành`
 
 ### 3. Thiết kế kiến trúc, sơ đồ trạng thái và schema DynamoDB
@@ -34,7 +34,13 @@
 * Trạng thái: `[x] Hoàn thành`
 
 ### 4. Dựng nền tảng DynamoDB và S3
-* Trạng thái: `[ ] Chưa làm`
+* Ngày: `11/12/2026`
+* Thời lượng: `1.5 giờ`
+* Nội dung đã làm:
+  * Tạo 3 bảng DynamoDB On-Demand (`fooddelivery-orders`, `fooddelivery-connections` có GSI `ByOrderId` và TTL `expiresAt`, `fooddelivery-workflow-tasks`), gắn tag `Project=FoodDeliveryRealtime`, `Owner=24110211` và test ghi item mẫu (`samples/Week_01/order_sample.dynamodb.json`).
+  * Tạo S3 bucket `fooddelivery-web-24110211` (Block Public Access, SSE-S3, gắn tag) và tải lên `code/Week_01/index.html` (947.0 B).
+  * Lưu 2 ảnh minh chứng `02a-dynamodb-tables.png` và `02b-s3-bucket-upload.png`.
+* Trạng thái: `[x] Hoàn thành`
 
 ### 5. Dựng WebSocket API và Lambda nền
 * Trạng thái: `[ ] Chưa làm`
@@ -46,4 +52,4 @@
 * Trạng thái: `[ ] Chưa làm`
 
 ## Tổng kết giờ làm tuần 1
-* Tổng giờ thực tế: `3.0 / 10.0 giờ` *(cập nhật sau mỗi bước)*
+* Tổng giờ thực tế: `4.5 / 10.0 giờ` *(cập nhật sau mỗi bước)*
