@@ -28,4 +28,4 @@
 ## 4. Ảnh minh chứng
 
 * Console Home (Account ID, Region `us-east-1`, chi phí `$0.00`): `evidence/Week_01/01a-console-account-cost.jpg`
-* IAM `LabRole` Summary (ARN, Creation date `UTC+07:00`, Policies): `evidence/Week_01/01-lab-context-and-role.png`
+* IAM `LabRole` Summary (ARN, Creation date `UTC+07:00`, Policies): `evidence/Week_01/01-lab-context-and-role.jpg`
