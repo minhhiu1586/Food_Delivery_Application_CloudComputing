@@ -5,9 +5,8 @@
 * Môn học: Điện toán đám mây (`261CLCO332779_01`)
 * Học kỳ: HK1, năm học 2026-2027 (Đợt 2)
 * Giảng viên hướng dẫn: TS. Huỳnh Xuân Phụng
-* Nhóm đề tài: Domain Apps
-* Sinh viên thực hiện (nhóm 1 người): Nguyễn Minh Hiếu (MSSV: `24110211`)
-* AWS Region: `us-east-1` (N. Virginia)
+* Đề tài: Food delivery application: real-time order status tracking (Group: Domain Apps)
+* Sinh viên thực hiện: Nguyễn Minh Hiếu (MSSV: `24110211`)
 
 ## Các thành phần chính trong kiến trúc
 
