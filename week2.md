@@ -1,4 +1,4 @@
-# Kế hoạch và báo cáo tiến độ tuần 2
+# Báo cáo tiến độ và kết quả tuần 2
 
 Đề tài: Food delivery application: real-time order status tracking (Group: Domain Apps)
 
@@ -6,161 +6,115 @@
 * Giảng viên hướng dẫn: TS. Huỳnh Xuân Phụng
 * GitHub Repository (Public): https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing
 * Sinh viên thực hiện: Nguyễn Minh Hiếu (MSSV: `24110211`)
-* Tổng số giờ làm việc tuần 2: `4.5h / 10h` (dự kiến `10h`, tối thiểu `8h`; cập nhật số giờ thực tế sau mỗi phiên làm việc vào [worklog/Week_02.md](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/worklog/Week_02.md))
+* Tổng số giờ làm việc tuần 2: **`10.0 giờ`** (đạt yêu cầu tối thiểu `8h/tuần`, chi tiết tại [worklog/Week_02.md](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/worklog/Week_02.md))
+* Chi phí AWS cuối tuần 2: **`$0.00`** (Account ID `533267012003`, Region `us-east-1`, dùng `LabRole`, 100% Serverless)
 
-## 1. Mục tiêu tuần 2
+## 1. Mục tiêu và kết quả thực hiện tuần 2
 
-Bám sát nhận xét của giảng viên sau tuần 1 và lộ trình đợt 2, tuần 2 tập trung hoàn thành 4 mục tiêu chính:
+Bám sát nhận xét của giảng viên sau tuần 1 và lộ trình đợt 2, tuần 2 đã hoàn thành toàn bộ 4 mục tiêu đề ra:
 
-1. Ghép trọn luồng xử lý đơn hàng cốt lõi trên AWS (`PLACED` -> `ACCEPTED` -> `DELIVERING` -> `COMPLETED`) bằng Step Functions Standard (`.waitForTaskToken`), Lambda, DynamoDB, SQS + DLQ, SNS và API Gateway WebSocket.
-2. Hoàn thiện 2 trang web HTML/JS thuần cho khách hàng (`customer.html`) và tài xế (`driver.html`), lưu trên S3 bucket `fooddelivery-web-24110211` và chạy thử trực tiếp với WebSocket API.
-3. Kiểm thử chức năng end-to-end và các ca biên (`TC-03` đến `TC-06` trong `docs/design/test-plan.md`): chống tranh chấp bằng `version`, chống trùng lặp bằng `eventId` và phân quyền `customer` / `courier`.
-4. Bắt đầu Load Test sớm từ máy local bằng Python (`asyncio` + `websockets`), nâng dần tải từ `100` -> `300` -> `500` kết nối đồng thời cùng `1.000` sự kiện cập nhật trạng thái để đo throughput, latency (`p50`/`p95`/`p99`) và phát hiện sớm nút thắt cổ chai.
+1. Ghép trọn luồng xử lý đơn hàng cốt lõi (`PLACED -> ACCEPTED -> DELIVERING -> COMPLETED`) trên AWS bằng Step Functions Standard (`.waitForTaskToken`), 5 hàm Lambda Python 3.13, 3 bảng DynamoDB On-Demand, SQS + DLQ, SNS và API Gateway WebSocket.
+2. Hoàn thiện 2 trang web HTML/JS thuần cho khách hàng (`customer.html`) và tài xế (`driver.html`), tải lên S3 bucket `fooddelivery-web-24110211` (giữ Block Public Access và mã hóa SSE-S3).
+3. Kiểm thử thành công toàn bộ ca E2E và ca biên (`TC-03` đến `TC-06`): chạy đủ 4 trạng thái kèm email SNS, chống tranh chấp bằng `version` (`409 Conflict`), chống xử lý trùng bằng `eventId` (`200 IDEMPOTENT`) và phân quyền `customer`/`courier` (`403 Forbidden`).
+4. Chạy sớm Load Test theo `docs/design/test-plan.md` bằng Python (`asyncio` + `websockets`) với 3 mức tải tăng dần `100 -> 300 -> 500` concurrent connected customers và `1.000` order-status events, ghi nhận `500/500` kết nối thành công, throughput `243.29 msg/s`, `p50 = 755 ms`, `p95 = 1575 ms`, `p99 = 2110 ms`, tỷ lệ lỗi giao tin `0.16%` và `0` message rơi vào DLQ.
 
-Ràng buộc tiếp tục áp dụng trên AWS Learner Lab:
-* Chỉ triển khai tại region `us-east-1`, Account ID `533267012003`.
-* Dùng trực tiếp `arn:aws:iam::533267012003:role/LabRole` cho mọi Lambda và Step Functions, không tạo IAM User hoặc IAM Role mới.
-* Gắn đủ tag `Project = FoodDeliveryRealtime`, `Owner = 24110211` cho mọi tài nguyên mới tạo.
-* Giữ kiến trúc 100% Serverless (không dùng EC2 hay NAT Gateway) để duy trì chi phí gần `$0.00`.
-* Mọi ảnh minh chứng trong `evidence/Week_02/` phải chụp toàn màn hình Console/CLI để hiển thị rõ Account ID, Region, email sinh viên và thời gian phiên lab.
+### 1.1. Chi tiết từng hạng mục triển khai
 
-## 2. Kế hoạch triển khai chi tiết
+#### 1. Bộ 5 hàm Lambda nghiệp vụ và SQS Trigger (`code/Week_02/`)
+* Viết và triển khai 5 hàm Lambda (Runtime `Python 3.13`, Role `arn:aws:iam::533267012003:role/LabRole`, gắn tag `Project=FoodDeliveryRealtime`, `Owner=24110211`):
+  * `fooddelivery-ws-dispatcher` (`ws_dispatcher.py`): quản lý `$connect`, `$disconnect`, `$default` (`ping`, `createOrder`, `subscribeOrder`, `submitTransition`), kiểm tra phân quyền vai trò và xuất JSON log có `traceId`.
+  * `fooddelivery-prepare-task` (`prepare_task.py`): lưu `taskToken` từ bước `.waitForTaskToken` của Step Functions vào `fooddelivery-workflow-tasks`.
+  * `fooddelivery-submit-transition` (`submit_transition.py`): kiểm tra quyền sở hữu đơn của tài xế, kiểm tra `lastEventId` (idempotency), tiêu thụ `taskToken` có điều kiện và gọi `SendTaskSuccess`.
+  * `fooddelivery-commit-transition` (`commit_transition.py`): cập nhật `fooddelivery-orders` với `ConditionExpression` kiểm tra `status` và `version` (trả `409 Conflict` khi đụng độ), đẩy payload sự kiện vào SQS `fooddelivery-ws-push-queue`.
+  * `fooddelivery-broadcast` (`broadcast.py`): gắn SQS Trigger từ `fooddelivery-ws-push-queue` (Batch size `10`, UUID `7fb1d0fc-9a27-4425-aa8c-ae12de0780b7`), truy vấn GSI `ByOrderId` trên `fooddelivery-connections`, đẩy tin qua `@connections` (tự xóa connection `410 Gone`, lỗi khác để SQS retry tối đa 3 lần sang DLQ) và gửi email qua SNS `fooddelivery-order-events`.
+* Commit: [5669e25](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/5669e25c41ae59941b36a500ea92ab6ef9a7bef2)
+* Minh chứng: [01-lambda-functions-list.jpg](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/01-lambda-functions-list.jpg), [02f-sqs-trigger-broadcast.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/02f-sqs-trigger-broadcast.png)
 
-### 2.1. Mốc 1: Bộ hàm Lambda nghiệp vụ (`code/Week_02/`)
+#### 2. Step Functions State Machine và API Gateway WebSocket (`config/Week_02/`)
+* Tạo State Machine Standard `fooddelivery-order-workflow` từ [order_workflow.asl.json](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/config/Week_02/order_workflow.asl.json) gồm đủ 4 trạng thái (`WaitForAccept -> CommitAccepted -> WaitForDeliver -> CommitDelivering -> WaitForComplete -> CommitCompleted -> OrderCompleted`), kèm `Retry` backoff và `Catch` chuyển sang `CancelledTimeoutFallback` / `FailedFallback`.
+* Cập nhật 3 route `$connect`, `$disconnect`, `$default` của WebSocket API `fooddelivery-ws` (`84pukm2ngk`) trỏ sang `fooddelivery-ws-dispatcher`, cấp quyền invoke và deploy lại stage `dev` (`wss://84pukm2ngk.execute-api.us-east-1.amazonaws.com/dev`).
+* Tạo bộ payload kiểm thử tại [ws_payloads.json](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/samples/Week_02/ws_payloads.json).
+* Commit: [351dc92](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/351dc92c34164fe63528fc6a442383ede32a74ca), [08bbf0c](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/08bbf0cb5f5ec096fc325937b850ceee46da2d60)
+* Minh chứng: [02a-stepfunctions-graph-zoom.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/02a-stepfunctions-graph-zoom.png), [02b-stepfunctions-full-console.jpg](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/02b-stepfunctions-full-console.jpg), [02c-apigw-route-connect.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/02c-apigw-route-connect.png), [02d-apigw-route-default.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/02d-apigw-route-default.png), [02e-apigw-route-disconnect.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/02e-apigw-route-disconnect.png)
 
-Viết 5 hàm Lambda Python 3.13 (dùng `LabRole`, xuất log JSON có `orderId` và `traceId`) khớp với sơ đồ trong `docs/design/schema.md`:
+#### 3. Giao diện Customer/Courier và kiểm thử `TC-03` đến `TC-06` (`code/Week_02/`)
+* Hoàn thiện [customer.html](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/code/Week_02/customer.html) (`8.9 KB`) và [driver.html](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/code/Week_02/driver.html) (`7.4 KB`), tải lên S3 bucket `fooddelivery-web-24110211`.
+* Kết quả kiểm thử chức năng và ca biên:
 
-* `ws_dispatcher.py` (`fooddelivery-ws-dispatcher`):
-  * Xử lý `$connect` (lưu `connectionId`, `role`, `userId`, `orderId`, `expiresAt` vào `fooddelivery-connections`), `$disconnect` (xóa `connectionId`) và `$default`.
-  * Điều phối các lệnh: `ping`, `createOrder` (chỉ `customer`, tạo đơn `PLACED` với `version=1`, gọi `StartExecution`), `subscribeOrder` (cập nhật `orderId` để vào GSI `ByOrderId`), `submitTransition` (chuyển sang `submit_transition`).
-  * Từ chối với mã `403 Forbidden` nếu `customer` gửi lệnh đổi trạng thái hoặc tài xế thao tác sai vai trò.
-* `prepare_task.py` (`fooddelivery-prepare-task`):
-  * Được Step Functions gọi ở các trạng thái `.waitForTaskToken` để lưu `taskToken`, `expectedAction` (`ACCEPT`, `DELIVER`, `COMPLETE`), `status = WAITING` và `version` vào `fooddelivery-workflow-tasks`.
-* `submit_transition.py` (`fooddelivery-submit-transition`):
-  * Kiểm tra quyền tài xế (đúng `courierId` đối với `DELIVER` và `COMPLETE`).
-  * Kiểm tra `eventId` so với `lastEventId` trên `fooddelivery-orders` để xử lý idempotent khi client gửi lặp.
-  * Đọc `taskToken` từ `fooddelivery-workflow-tasks`, cập nhật trạng thái token thành `CONSUMED` (có điều kiện chống tranh chấp) và gọi `SendTaskSuccess` về Step Functions.
-* `commit_transition.py` (`fooddelivery-commit-transition`):
-  * Thực hiện `UpdateItem` trên `fooddelivery-orders` với `ConditionExpression` kiểm tra đúng trạng thái hiện tại và `version = expectedVersion`, tăng `version + 1` và ghi `lastEventId`. Trả `409 Conflict` nếu gặp `ConditionalCheckFailedException`.
-  * Đẩy payload sự kiện (kèm `sentAt`, `traceId`, `orderId`, `status`, `version`) vào SQS `fooddelivery-ws-push-queue`.
-* `broadcast.py` (`fooddelivery-broadcast`):
-  * Gắn Event Source Mapping từ `fooddelivery-ws-push-queue` (batch size nhỏ để giảm trễ).
-  * Truy vấn GSI `ByOrderId` trên `fooddelivery-connections` để lấy danh sách `connectionId` đang theo dõi đơn hàng.
-  * Gọi `post_to_connection` qua API Gateway `@connections`. Nếu gặp `GoneException` (`410`), xóa kết nối chết khỏi `fooddelivery-connections`; nếu lỗi mạng hoặc lỗi API khác, ném ngoại lệ để SQS tự retry tối đa 3 lần rồi chuyển vào `fooddelivery-ws-push-dlq`.
-  * Gửi thông báo trạng thái đơn hàng qua SNS topic `fooddelivery-order-events` (có thể bật/tắt bằng biến môi trường `ENABLE_SNS_NOTIFY` khi chạy Load Test để tránh spam 1.000 email).
+| Mã TC | Kịch bản thực hiện | Kết quả thực tế | Minh chứng |
+| :---: | :--- | :--- | :--- |
+| TC-03 | E2E đơn `ORD-20261217-5C51A2` (`C001` đặt, `D001` nhận/giao/hoàn tất) | Chạy đủ 4 trạng thái, `version = 4`, latency `841 ms`, Step Functions `ORD-20261217-5C51A2-f06607` đạt `Succeeded`, DynamoDB khớp và nhận đủ 3 email SNS (`ACCEPTED`, `DELIVERING`, `COMPLETED`) | [03b](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/03b-e2e-customer-ui.jpg), [03c](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/03c-e2e-driver-ui.jpg), [03d](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/03d-sfn-execution-console.png), [03f](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/03f-dynamodb-orders-completed.png), [03g-i](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/tree/main/evidence/Week_02) |
+| TC-04 | Race Condition trên `ORD-20261217-3D3BCC`: `D001` và `D002` cùng gửi `ACCEPTED` với `expectedVersion = 1` | `D001` thành công (`200 OK`), `D002` bị chặn với `409 Conflict` (`kỳ vọng 1, hiện tại là 2`) | [04b](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/04b-tc04-driver1-accept-200.jpg), [04c](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/04c-tc04-driver2-conflict-409.png) |
+| TC-05 | Idempotency: `D001` gửi lặp `eventId = evt-21022ea9-3a5` | Trả `200 IDEMPOTENT`, không ghi trùng và không lỗi Step Functions | [04e](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/04e-tc05-idempotency-200.jpg) |
+| TC-06 | Phân quyền: `C001` gửi `ACCEPTED`; `D002` gửi `DELIVERING` cho đơn của `D001` | Lambda chặn cả hai yêu cầu với mã `403 Forbidden` | [04a](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/04a-tc06-customer-forbidden-403.jpg), [04d](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/04d-tc06-driver2-forbidden-403.png) |
 
-### 2.2. Mốc 2: Step Functions State Machine và cấu hình API Gateway (`config/Week_02/`)
+* Commit: [6e57145](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/6e5714558c8cbfacfcc7fd13148c0542abd83a57), [8ba4ca0](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/8ba4ca015fff9797c9eea1b836295ca97569ec94), [84622f0](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/84622f09182599304977477dbe1ed3e8f8b2f7f1)
 
-* Hoàn thiện file định nghĩa ASL `config/Week_02/order_workflow.asl.json` cho State Machine Standard `fooddelivery-order-workflow`:
-  * Trạng thái `PLACED` -> `WaitForAccept` (`.waitForTaskToken`, timeout cấu hình được, gọi `prepare_task`) -> `CommitAccepted` (`commit_transition`).
-  * Trạng thái `ACCEPTED` -> `WaitForDeliver` (`.waitForTaskToken`) -> `CommitDelivering` (`commit_transition`).
-  * Trạng thái `DELIVERING` -> `WaitForComplete` (`.waitForTaskToken`) -> `CommitCompleted` (`commit_transition`) -> `OrderCompleted`.
-  * Gắn `Retry` (backoff cho lỗi tạm thời của Lambda/DynamoDB) và `Catch` chuyển về `CancelledTimeoutFallback` (khi quá hạn chờ nhận đơn) hoặc `FailedFallback` (khi lỗi hệ thống), ghi trạng thái cuối về `fooddelivery-orders` và đẩy thông báo qua SQS.
-* Cập nhật API Gateway WebSocket `fooddelivery-ws` (stage `dev`):
-  * Chuyển tích hợp các route `$connect`, `$disconnect`, `$default` sang Lambda `fooddelivery-ws-dispatcher`.
-  * Deploy lại stage `dev` và lưu các payload mẫu kiểm thử vào `samples/Week_02/`.
+#### 4. Load Test sớm 100 -> 300 -> 500 concurrent clients và 1.000 sự kiện (`code/Week_02/load_test_ws.py`)
+* Viết script [load_test_ws.py](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/code/Week_02/load_test_ws.py) dùng Python `asyncio` + `websockets`, chạy từ máy local theo 3 nấc tải tăng dần và xuất báo cáo tại [load_test_results.json](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/samples/Week_02/load_test_results.json).
+* Kết quả đo tải thực tế trên `us-east-1`:
 
-### 2.3. Mốc 3: Giao diện Customer và Courier (`code/Week_02/`)
+| Mức tải | Kết nối thành công | Sự kiện gửi / Tin đẩy thành công | Tỷ lệ lỗi | Throughput | Latency (`p50` / `p95` / `p99` / `max`) | DLQ |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `100` clients | `100/100` (`0%`) | `200` events -> `2.000/2.000` tin | `0.00%` | `205.35 msg/s` | `1712.0` / `3951.6` / `5550.15` / `6221.0 ms` | `0` |
+| `300` clients | `300/300` (`0%`) | `500` events -> `5.994/6.000` tin | `0.10%` | `197.64 msg/s` | `693.0` / `1432.0` / `1917.35` / `2992.0 ms` | `0` |
+| `500` clients | `500/500` (`0%`) | `1.000` events -> `9.984/10.000` tin | `0.16%` | `243.29 msg/s` | `755.0` / `1575.0` / `2110.0` / `3500.0 ms` | `0` |
 
-* `code/Week_02/customer.html`:
-  * Form nhập endpoint WebSocket và `userId` (`role=customer`), kết nối trực tiếp tới `fooddelivery-ws`.
-  * Chức năng đặt đơn mới (`createOrder`) chọn món và số lượng, tự động đăng ký theo dõi (`subscribeOrder`) theo `orderId` trả về.
-  * Hiển thị 4 bước trạng thái (`PLACED` -> `ACCEPTED` -> `DELIVERING` -> `COMPLETED`), `version` hiện tại và khung nhật ký tin nhắn realtime kèm độ trễ nhận tin.
-* `code/Week_02/driver.html`:
-  * Kết nối WebSocket với `role=courier` và `userId` tài xế (ví dụ `D001`, `D002`).
-  * Cho phép nhập `orderId` để theo dõi và bấm lần lượt các nút `Nhận đơn (ACCEPTED)`, `Bắt đầu giao (DELIVERING)`, `Hoàn tất (COMPLETED)` kèm `expectedVersion` và `eventId` tự sinh (kèm tùy chọn giữ nguyên `eventId` cũ để test idempotency).
-  * Hiển thị rõ mã phản hồi thành công hoặc lỗi (`403 Forbidden`, `409 Conflict`).
-* Tải `customer.html` và `driver.html` lên S3 bucket `fooddelivery-web-24110211` (giữ nguyên Block Public Access và mã hóa SSE-S3), chạy kiểm thử song song 2 cửa sổ trình duyệt.
+* Ghi nhận từ CloudWatch của Lambda `fooddelivery-broadcast` trong đợt đo tải: tổng `2.320` invocations (đỉnh `639/phút`), `Duration` trung bình `403 ms` (`min 5.29 ms`, `max 3.272 ms`), `0` lỗi (`Success rate: 100%`), `0` throttles, `21` concurrent executions. Ở mức `100` clients đầu tiên latency cao hơn (`p50 = 1712 ms`) do cold start của Lambda; sang mức `300` và `500` clients khi container đã ấm, `p50` giảm còn `693 - 755 ms`.
+* Commit: [3213548](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/321354801a9c91cd482ada86fb1f6463f57cc617), [666b1b8](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/666b1b8eabdf303e2290b7693302508054661d7d), [3b71a90](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/3b71a90efdb99d237d762665da15032ee66049e9)
+* Minh chứng: [05a-cloudwatch-lambda-broadcast-metrics.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/05a-cloudwatch-lambda-broadcast-metrics.png), [05b-apigw-websocket-dashboard.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/05b-apigw-websocket-dashboard.png)
 
-### 2.4. Mốc 4: Kiểm thử chức năng E2E và các ca biên (`TC-03` đến `TC-06`)
+## 2. Tổng hợp tiến độ, giờ làm và danh sách commit tuần 2
 
-Thực hiện lần lượt 4 nhóm kịch bản theo `docs/design/test-plan.md` và chụp minh chứng:
+Tổng thời gian thực hiện tuần 2: **`10.0 giờ`**.
 
-| Mã TC | Kịch bản kiểm thử | Kết quả cần xác minh |
-| :---: | :--- | :--- |
-| TC-03 | Chạy trọn vòng đời `PLACED` -> `ACCEPTED` -> `DELIVERING` -> `COMPLETED` giữa `customer.html` và `driver.html` | DynamoDB cập nhật đúng `status` và `version` (`1 -> 4`), khách nhận đủ 4 push realtime, email SNS gửi về hộp thư |
-| TC-04 | Mở 2 phiên tài xế `D001` và `D002` cùng gửi `ACCEPT` cho 1 đơn ở `version=1` | Đúng 1 tài xế thành công (`200`), tài xế còn lại nhận `409 Conflict`, `fooddelivery-orders` không bị ghi đè |
-| TC-05 | Gửi lặp cùng một `eventId` 2 lần cho cùng bước chuyển trạng thái | Hệ thống bỏ qua lần trùng, trả phản hồi idempotent, Step Functions không sinh lỗi |
-| TC-06 | `customer` gửi lệnh `ACCEPTED` và tài xế `D002` gửi `DELIVER` cho đơn do `D001` nhận | Lambda chặn cả hai yêu cầu với mã `403 Forbidden` |
-
-### 2.5. Mốc 5: Bắt đầu Load Test sớm (100 -> 300 -> 500 clients, 1.000 events)
-
-* Viết script `code/Week_02/load_test_ws.py` dùng Python `asyncio` và `websockets`, chạy từ máy local hướng thẳng tới endpoint `wss://<api-id>.execute-api.us-east-1.amazonaws.com/dev`.
-* Tạm đặt `ENABLE_SNS_NOTIFY=false` trên `broadcast` trong lúc đo tải để tránh gửi hàng nghìn email vào hộp thư sinh viên, bật lại sau khi đo xong.
-* Chạy 3 mức tải tăng dần để theo dõi ngưỡng chịu tải và ghi log kết quả vào `samples/Week_02/load_test_results.json`:
-  1. Mức 1 (Warm-up): `100` concurrent connected customers, `200` order-status events.
-  2. Mức 2 (Trung bình): `300` concurrent connected customers, `500` order-status events.
-  3. Mức 3 (Mục tiêu đợt 2): `500` concurrent connected customers (ramp-up `50` kết nối/giây), `1.000` order-status events.
-* Các chỉ số bắt buộc thu thập ở từng mức:
-  * Số kết nối mở thành công / tỷ lệ rớt kết nối (`%`).
-  * Throughput (số tin nhắn WebSocket nhận được mỗi giây, `msg/s`).
-  * Latency đầu-cuối (`receivedAt - sentAt`, tính `p50`, `p95`, `p99`, `max` theo ms).
-  * Error rate (`%` sự kiện lỗi, timeout hoặc số message rơi vào `fooddelivery-ws-push-dlq`).
-  * Ghi nhận các điểm nghẽn phát sinh (ví dụ: Lambda concurrent executions, throttling API Gateway hoặc SQS backlog) làm cơ sở tối ưu ở tuần 3 và chạy chốt ở tuần 4.
-
-## 3. Phân bổ thời gian dự kiến và kế hoạch commit
-
-Dự kiến thực hiện trong `10.0 giờ` (vượt mức tối thiểu `8h/tuần`), chia thành 5 cột mốc commit gọn trên nhánh `main`:
-
-| Mốc | Nội dung công việc | Thời lượng dự kiến | Trạng thái | Link Commit |
+| Mốc | Nội dung công việc | Giờ làm | Trạng thái | Link Commit |
 | :---: | :--- | :---: | :---: | :--- |
-| 1 | Khởi tạo cấu trúc tuần 2 và viết bộ 5 hàm Lambda nghiệp vụ (`code/Week_02/`) | 2.5h | Hoàn thành | [5669e25](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/5669e25c41ae59941b36a500ea92ab6ef9a7bef2) |
-| 2 | Hoàn thiện Step Functions ASL `order_workflow.asl.json`, deploy Lambda + API Gateway WebSocket + SQS trigger | 2.0h | Hoàn thành | [351dc92](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/351dc92c34164fe63528fc6a442383ede32a74ca) |
-| 3 | Xây dựng `customer.html`, `driver.html`, upload S3 và chạy kiểm thử `TC-03` đến `TC-06` | 2.0h | Chưa bắt đầu | *(cập nhật `/commit/<SHA>`)* |
-| 4 | Viết `load_test_ws.py` và chạy đo tải tăng dần `100 -> 300 -> 500` clients, `1.000` events | 2.5h | Chưa bắt đầu | *(cập nhật `/commit/<SHA>`)* |
-| 5 | Tổng hợp ảnh minh chứng (`evidence/Week_02/`), hoàn thiện `worklog/Week_02.md`, cập nhật báo cáo `week2.md` và kiểm tra chi phí | 1.0h | Chưa bắt đầu | *(cập nhật `/commit/<SHA>`)* |
+| 1 | Khởi tạo kế hoạch `week2.md` và triển khai 5 hàm Lambda nghiệp vụ (`code/Week_02/`) + SQS Trigger | 2.5h | Hoàn thành | [5669e25](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/5669e25c41ae59941b36a500ea92ab6ef9a7bef2) |
+| 2 | Hoàn thiện Step Functions ASL `order_workflow.asl.json` và tích hợp API Gateway WebSocket stage `dev` | 1.5h | Hoàn thành | [351dc92](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/351dc92c34164fe63528fc6a442383ede32a74ca) |
+| 2b | Bổ sung 6 ảnh minh chứng Step Functions, API Gateway WebSocket và SQS Trigger | 0.5h | Hoàn thành | [08bbf0c](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/08bbf0cb5f5ec096fc325937b850ceee46da2d60) |
+| 3a | Xây dựng giao diện web `customer.html` và `driver.html` kết nối WebSocket | 1.0h | Hoàn thành | [6e57145](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/6e5714558c8cbfacfcc7fd13148c0542abd83a57) |
+| 3b | Upload S3 và chạy kiểm thử E2E `TC-03` (`ORD-20261217-5C51A2`, 9 ảnh minh chứng) | 0.5h | Hoàn thành | [8ba4ca0](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/8ba4ca015fff9797c9eea1b836295ca97569ec94) |
+| 3c | Kiểm thử ca biên `TC-04` (`409`), `TC-05` (`Idempotency`) và `TC-06` (`403`, 5 ảnh minh chứng) | 0.5h | Hoàn thành | [84622f0](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/84622f09182599304977477dbe1ed3e8f8b2f7f1) |
+| 4a | Viết script Load Test WebSocket bất đồng bộ (`load_test_ws.py`) | 1.0h | Hoàn thành | [3213548](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/321354801a9c91cd482ada86fb1f6463f57cc617) |
+| 4b | Chạy Load Test 3 mức `100/300/500` clients và `1.000` sự kiện, lưu `load_test_results.json` | 1.0h | Hoàn thành | [666b1b8](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/666b1b8eabdf303e2290b7693302508054661d7d) |
+| 4c | Bổ sung ảnh minh chứng CloudWatch Lambda và API Gateway Dashboard sau Load Test | 0.5h | Hoàn thành | [3b71a90](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/3b71a90efdb99d237d762665da15032ee66049e9) |
+| 5 | Kiểm tra chi phí (`$0.00`), hoàn thiện `worklog/Week_02.md` và báo cáo `week2.md` | 1.0h | Hoàn thành | *(commit chốt tuần 2)* |
 
-## 4. Cấu trúc thư mục và danh sách minh chứng dự kiến
+## 3. Chi tiết GitHub và minh chứng tuần 2
 
-Các tệp sẽ được tạo và quản lý trong tuần 2:
+* Báo cáo tuần 2: https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/week2.md
+* Worklog tuần 2: https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/worklog/Week_02.md
+* Mã nguồn tuần 2 (`code/Week_02/`): https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/tree/main/code/Week_02
+* Cấu hình Step Functions (`config/Week_02/`): https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/tree/main/config/Week_02
+* Dữ liệu mẫu và kết quả Load Test (`samples/Week_02/`): https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/tree/main/samples/Week_02
+* Thư mục 24 ảnh minh chứng (`evidence/Week_02/`): https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/tree/main/evidence/Week_02
+  * Danh sách 5 hàm Lambda tuần 2: [01-lambda-functions-list.jpg](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/01-lambda-functions-list.jpg)
+  * Step Functions Graph View và Console: [02a-stepfunctions-graph-zoom.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/02a-stepfunctions-graph-zoom.png), [02b-stepfunctions-full-console.jpg](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/02b-stepfunctions-full-console.jpg)
+  * API Gateway WebSocket 3 route và SQS Trigger: [02c-apigw-route-connect.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/02c-apigw-route-connect.png), [02d-apigw-route-default.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/02d-apigw-route-default.png), [02e-apigw-route-disconnect.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/02e-apigw-route-disconnect.png), [02f-sqs-trigger-broadcast.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/02f-sqs-trigger-broadcast.png)
+  * Upload S3 và E2E `TC-03` (`ORD-20261217-5C51A2`): [03a-s3-upload-ui.jpg](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/03a-s3-upload-ui.jpg), [03b-e2e-customer-ui.jpg](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/03b-e2e-customer-ui.jpg), [03c-e2e-driver-ui.jpg](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/03c-e2e-driver-ui.jpg), [03d-sfn-execution-console.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/03d-sfn-execution-console.png), [03e-sfn-execution-graph-zoom.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/03e-sfn-execution-graph-zoom.png), [03f-dynamodb-orders-completed.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/03f-dynamodb-orders-completed.png), [03g-sns-email-accepted.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/03g-sns-email-accepted.png), [03h-sns-email-delivering.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/03h-sns-email-delivering.png), [03i-sns-email-completed.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/03i-sns-email-completed.png)
+  * Kiểm thử `TC-04`, `TC-05`, `TC-06` (`ORD-20261217-3D3BCC`): [04a-tc06-customer-forbidden-403.jpg](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/04a-tc06-customer-forbidden-403.jpg), [04b-tc04-driver1-accept-200.jpg](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/04b-tc04-driver1-accept-200.jpg), [04c-tc04-driver2-conflict-409.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/04c-tc04-driver2-conflict-409.png), [04d-tc06-driver2-forbidden-403.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/04d-tc06-driver2-forbidden-403.png), [04e-tc05-idempotency-200.jpg](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/04e-tc05-idempotency-200.jpg)
+  * CloudWatch Metrics sau Load Test và kiểm tra chi phí `$0.00`: [05a-cloudwatch-lambda-broadcast-metrics.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/05a-cloudwatch-lambda-broadcast-metrics.png), [05b-apigw-websocket-dashboard.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/05b-apigw-websocket-dashboard.png), [06-week2-cost-check.png](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/blob/main/evidence/Week_02/06-week2-cost-check.png)
 
-```text
-code/Week_02/
-├── ws_dispatcher.py
-├── prepare_task.py
-├── submit_transition.py
-├── commit_transition.py
-├── broadcast.py
-├── customer.html
-├── driver.html
-└── load_test_ws.py
+## 4. AI hỗ trợ
 
-config/Week_02/
-└── order_workflow.asl.json
+### Google Antigravity — Gemini 4 Neon
 
-samples/Week_02/
-├── ws_payloads.json
-└── load_test_results.json
+**PROMPT**
+> Mình đang tiếp tục tuần 2 đề tài "Food delivery application: real-time order status tracking" môn Điện toán đám mây (nhóm 1 người, đợt 2 HK1 2026-2027). Dựa trên kiến trúc tuần 1 (`docs/design/schema.md`, `docs/design/test-plan.md`), các tài nguyên nền đã dựng trên AWS Learner Lab (`us-east-1`, `LabRole`) và nhận xét của giảng viên sau tuần 1 (bổ sung tổng số giờ làm việc, gắn link tới từng commit cụ thể, ghép trọn luồng `PLACED -> ACCEPTED -> DELIVERING -> COMPLETED` và bắt đầu chạy Load Test 500 client), hãy giúp mình lập kế hoạch chi tiết tuần 2, gợi ý mã nguồn 5 hàm Lambda Python 3.13, định nghĩa Step Functions ASL hoàn chỉnh, 2 giao diện web Customer/Courier và script Load Test WebSocket bất đồng bộ.
 
-evidence/Week_02/
-├── 01-lambda-functions-list.jpg
-├── 02-stepfunctions-full-workflow.png
-├── 03-e2e-customer-driver-realtime.png
-├── 04-dynamodb-orders-connections.png
-├── 05-sns-email-notification.png
-├── 06-tc04-race-condition-409.png
-├── 07-tc05-idempotency-tc06-403.png
-├── 08-load-test-500-clients-cli.png
-├── 09-cloudwatch-metrics-load-test.png
-└── 10-week2-cost-check.png
+**AI TẠO RA**
+* Đề xuất cấu trúc kế hoạch 5 mốc công việc cho tuần 2 (`week2.md`), cách chia nhỏ commit theo từng đầu việc hoàn chỉnh (`Mốc 1` đến `Mốc 5`) và danh mục minh chứng cần chụp trong `evidence/Week_02/`.
+* Gợi ý khung mã nguồn 5 hàm Lambda Python 3.13 trong `code/Week_02/`: `ws_dispatcher.py` (xử lý `$connect`, `$disconnect`, `$default` và phân quyền `customer`/`courier`), `prepare_task.py` (lưu `taskToken`), `submit_transition.py` (kiểm tra `eventId` idempotency, quyền tài xế, gọi `SendTaskSuccess`), `commit_transition.py` (Conditional Write theo `version` chống tranh chấp, đẩy SQS) và `broadcast.py` (SQS trigger, truy vấn GSI `ByOrderId`, đẩy `@connections`, xử lý `410 Gone`, gửi SNS).
+* Gợi ý định nghĩa Step Functions Standard hoàn chỉnh (`config/Week_02/order_workflow.asl.json`) gồm đủ 4 trạng thái (`WaitForAccept -> CommitAccepted -> WaitForDeliver -> CommitDelivering -> WaitForComplete -> CommitCompleted -> OrderCompleted`), 3 bước `.waitForTaskToken`, `Retry` backoff và `Catch` chuyển sang `CancelledTimeoutFallback` / `FailedFallback`.
+* Gợi ý 2 trang web HTML/JS thuần (`code/Week_02/customer.html`, `code/Week_02/driver.html`) có sẵn thanh tiến trình 4 trạng thái, ô chỉnh `expectedVersion`, tùy chọn giữ `eventId` (test idempotency) và nút test phân quyền `403`, cùng file mẫu payload `samples/Week_02/ws_payloads.json`.
+* Gợi ý script đo tải bất đồng bộ `code/Week_02/load_test_ws.py` (`asyncio` + `websockets`) tự động tắt/bật `ENABLE_SNS_NOTIFY`, chạy tăng dần 3 nấc (`100 -> 300 -> 500` clients, `200 -> 500 -> 1.000` events) và xuất báo cáo JSON (`throughput`, `p50/p95/p99/max`, tỷ lệ lỗi và độ sâu DLQ).
 
-worklog/Week_02.md
-```
-
-## 5. Kết quả thực tế tuần 2 (cập nhật sau khi triển khai)
-
-* Tổng số giờ thực tế: *(điền sau khi hoàn thành `worklog/Week_02.md`)*
-* Chi phí AWS cuối tuần 2: *(điền số thực tế từ AWS Billing / Cost Explorer)*
-* Kết quả kiểm thử chức năng (`TC-03` -> `TC-06`): *(cập nhật sau Mốc 3)*
-* Kết quả Load Test sơ bộ (`100` / `300` / `500` clients, `1.000` events):
-  * Mức `100` clients: *(throughput, p50/p95/p99, error rate)*
-  * Mức `300` clients: *(throughput, p50/p95/p99, error rate)*
-  * Mức `500` clients: *(throughput, p50/p95/p99, error rate)*
-* Danh sách commit tuần 2: *(gắn đầy đủ link `https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/<SHA>` cho từng mốc)*
-
-## 6. AI hỗ trợ
-
-* Công cụ sử dụng: Gemini — Gemini 4 Neon
-* `PROMPT đã dùng`: Yêu cầu lập kế hoạch chi tiết tuần 2 bám sát kiến trúc `schema.md`, kịch bản kiểm thử `test-plan.md`, nhận xét giảng viên sau tuần 1 (bổ sung tổng số giờ, link commit cụ thể và đẩy sớm Load Test 500 client).
-* `AI TẠO RA`: Gợi ý cấu trúc kế hoạch 5 mốc công việc, danh sách 5 hàm Lambda tương ứng kiến trúc tuần 1, lộ trình đo tải tăng dần `100 -> 300 -> 500` client và danh mục minh chứng `evidence/Week_02/`.
-* `SV ĐÃ SỬA`: Chốt vị trí lưu trực tiếp tại `week2.md`, lựa chọn chạy Load Test tăng dần từ máy local bằng Python `asyncio` + `websockets`, tách 2 trang HTML/JS thuần (`customer.html`, `driver.html`), và trực tiếp triển khai, kiểm thử, ghi nhận số liệu thực tế trên AWS Learner Lab.
+**SV ĐÃ SỬA**
+* Chủ động chốt phương án lưu kế hoạch và báo cáo trực tiếp tại `week2.md`, tách riêng 2 trang giao diện HTML/JS thuần (`customer.html`, `driver.html`), chọn chạy Load Test tăng dần từ máy local và yêu cầu chia nhỏ lịch sử thành nhiều commit rõ ràng kèm đầy đủ ảnh minh chứng toàn màn hình.
+* Trực tiếp khởi động AWS Academy Learner Lab (`Account ID: 533267012003`, `us-east-1`), cài đặt `boto3` và `websockets` trên môi trường Python 3.13, kiểm tra lại toàn bộ tài nguyên nền tuần 1 (3 bảng DynamoDB, SQS + DLQ, SNS, WebSocket API `84pukm2ngk`, S3 bucket `fooddelivery-web-24110211`).
+* Trực tiếp triển khai và kiểm tra trên AWS Console toàn bộ 5 hàm Lambda tuần 2 bằng `LabRole` (`arn:aws:iam::533267012003:role/LabRole`, gắn đủ tag `Project = FoodDeliveryRealtime`, `Owner = 24110211`), gắn SQS Event Source Mapping (`UUID: 7fb1d0fc-9a27-4425-aa8c-ae12de0780b7`, `BatchSize = 10`, trạng thái `Enabled`), tạo State Machine `fooddelivery-order-workflow` và cập nhật lại 3 route `$connect`, `$disconnect`, `$default` trên WebSocket API stage `dev`.
+* Trực tiếp xử lý sự cố `RequestTimeout` khi đẩy S3 bằng Python bằng cách upload `customer.html` (`8.9 KB`) và `driver.html` (`7.4 KB`) trực tiếp qua S3 Console (giữ Block Public Access và SSE-S3).
+* Trực tiếp chạy kiểm thử thực tế trên trình duyệt: `TC-03` E2E trên đơn `ORD-20261217-5C51A2` (`PLACED -> ACCEPTED -> DELIVERING -> COMPLETED`, `version = 4`, latency `841 ms`, Step Functions `ORD-20261217-5C51A2-f06607` đạt `Succeeded`, DynamoDB khớp và nhận đủ 3 email SNS) cùng 3 ca biên trên đơn `ORD-20261217-3D3BCC` (`TC-04` trả `200 OK` cho `D001` và `409 Conflict` cho `D002`, `TC-05` trả `200 IDEMPOTENT`, `TC-06` chặn `403 Forbidden` cho cả `C001` và `D002`).
+* Trực tiếp phát hiện và khắc phục lỗi `HTTP 403` do proxy cục bộ chặn WebSocket upgrade khi chạy Load Test (bổ sung `proxy=None`), chạy thành công 3 mức tải đạt `500/500` kết nối đồng thời và `1.000` sự kiện (`9.984/10.000` tin, `0.16%` lỗi, `243.29 msg/s`, `p50 = 755 ms`, `p95 = 1575 ms`, `p99 = 2110 ms`, `DLQ = 0`), kiểm tra CloudWatch Lambda `fooddelivery-broadcast` (`2.320` invocations, `0` lỗi, `0` throttle, `100%` success rate) và xác nhận chi phí cuối tuần 2 vẫn là `$0.00`.
+* Tự chụp và đối chiếu toàn bộ 24 ảnh minh chứng không cắt trong `evidence/Week_02/`, ghi nhận đủ `10.0 giờ` trong `worklog/Week_02.md` và gắn link tới từng commit cụ thể trong `week2.md`.
