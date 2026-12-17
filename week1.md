@@ -101,20 +101,19 @@ Thư mục lưu ảnh: https://github.com/minhhiu1586/Food_Delivery_Application_
 ### Google Antigravity — Gemini 4 Neon
 
 **PROMPT**
-> Giả sử bạn là giảng viên Điện toán đám mây đang hướng dẫn mình làm đồ án "Food delivery application: real-time order status tracking" (nhóm 1 người, đợt 2 HK1 2026-2027). Hiện tại là tuần 1, mình cần lập kế hoạch chi tiết, thiết kế kiến trúc đáp ứng yêu cầu cốt lõi (Step Functions dùng LabRole, API Gateway WebSocket, Lambda, DynamoDB, SNS, S3, VPC) và chuẩn bị nền tảng cho 4 yêu cầu nâng cao (load test >= 500 client / 1.000 event, CloudWatch Dashboard & SNS Alarms, SQS/DLQ + Step Functions fallback + DR Plan, IaC đa môi trường & Observability). Hãy giúp mình lên khung công việc tuần 1, cấu trúc thư mục GitHub và gợi ý mẫu cấu hình PoC để tham khảo.
+> Mình đang làm đề tài "Food delivery application: real-time order status tracking" môn học Điện toán đám mây. Hiện tại là tuần 1, mình cần lập kế hoạch chi tiết, thiết kế kiến trúc đáp ứng yêu cầu cốt lõi (Step Functions dùng LabRole, API Gateway WebSocket, Lambda, DynamoDB, SNS, S3, VPC) và chuẩn bị nền tảng cho 4 yêu cầu nâng cao (load test >= 500 client / 1.000 event, CloudWatch Dashboard & SNS Alarms, SQS/DLQ + Step Functions fallback + DR Plan, IaC đa môi trường & Observability). Hãy giúp mình lên khung công việc tuần 1, cấu trúc thư mục GitHub và gợi ý mẫu cấu hình PoC để tham khảo.
 
 **AI TẠO RA**
-* Đề xuất cấu trúc thư mục repository tối ưu cho nhóm 1 người (`Diagram/`, `docs/design/`, `code/Week_01/`, `config/Week_01/`, `infra/`, `samples/Week_01/`, `evidence/Week_01/`, `worklog/`) và lộ trình chia nhỏ commit theo từng đầu việc.
+* Đề xuất cấu trúc thư mục repository (`Diagram/`, `docs/design/`, `code/Week_01/`, `config/Week_01/`, `infra/`, `samples/Week_01/`, `evidence/Week_01/`, `worklog/`)
 * Gợi ý kiến trúc Serverless thời gian thực gồm S3 (tài nguyên tĩnh), API Gateway WebSocket (`$connect`, `$disconnect`, `$default`, `@connections`), Lambda xử lý & điều phối, Step Functions Standard chờ callback (`.waitForTaskToken`), 3 bảng DynamoDB (`Orders`, `Connections` có GSI `ByOrderId` & TTL `expiresAt`, `WorkflowTasks`), SQS + Dead-Letter Queue (retry WebSocket lỗi tối đa 3 lần), SNS Standard và CloudWatch Dashboard/Alarms.
 * Đề xuất vòng đời 4 trạng thái đơn hàng (`PLACED` -> `ACCEPTED` -> `DELIVERING` -> `COMPLETED`) kèm 2 nhánh fallback (`CANCELLED_TIMEOUT`, `FAILED`) và cơ chế chống tranh chấp bằng `version` (Conditional Write), chống trùng bằng `eventId`.
 * Gợi ý các đoạn mã kiểm thử nền tảng (PoC) để tham khảo: `lambda_ws_foundation.py`, `test_websocket.html`, `lambda_echo.py`, 3 file ASL mẫu (`01_pass_poc.asl.json`, `02_invoke_lambda_poc.asl.json`, `03_callback_fallback_poc.asl.json`) và khung CloudFormation `infra/template.yaml` dùng tham số `ExistingLabRoleArn`.
-* Hướng dẫn danh sách tài nguyên cần dựng trên AWS Learner Lab (`us-east-1`, `LabRole`, gắn tag `Project = FoodDeliveryRealtime`, `Owner = 24110211`) và tiêu chuẩn chụp ảnh minh chứng không cắt (thấy Account ID, Region, thời gian).
+* Hướng dẫn danh sách tài nguyên cần dựng trên AWS Learner Lab (`us-east-1`, `LabRole`, gắn tag `Project = FoodDeliveryRealtime`, `Owner = 24110211`)
 
 **SV ĐÃ SỬA**
-* Biên tập và rút gọn lại toàn bộ nội dung `week1.md` và `README.md` cho ngắn gọn, đúng trọng tâm tuần 1; loại bỏ các bảng chia ngày/lộ trình 4 tuần thừa và chuẩn hóa văn phong báo cáo cá nhân.
-* Điều chỉnh lại sơ đồ kiến trúc và sơ đồ trạng thái sang bố cục ngang đen trắng tối giản (tách biệt với bố cục dọc của bài tham khảo) để thể hiện rõ luồng dữ liệu và khối `AWS Cloud (us-east-1 | LabRole)`.
+* Rút gọn lại toàn bộ nội dung `week1.md` và `README.md` cho ngắn gọn, đúng trọng tâm tuần 1.
+* Điều chỉnh lại sơ đồ kiến trúc và sơ đồ trạng thái.
 * Trực tiếp thao tác trên AWS Academy Learner Lab: hoàn thành kiểm tra môi trường (`Account ID: 533267012003`, `LabRole ARN`, chi phí `$0.00`), tự tạo và kiểm tra từng tài nguyên thực tế trên AWS Console (3 bảng DynamoDB On-Demand + GSI `ByOrderId` + TTL `expiresAt`, S3 Bucket `fooddelivery-web-24110211` + SSE-S3, Lambda `fooddelivery-ws-foundation` & `fooddelivery-echo-poc`).
 * Trực tiếp triển khai WebSocket API `fooddelivery-ws` (`wss://84pukm2ngk.execute-api.us-east-1.amazonaws.com/dev/`) và kiểm thử thành công luồng `$connect` -> `ping`/`pong` -> `$disconnect`.
 * Trực tiếp xác nhận Email Subscription SNS (`24110211@student.hcmute.edu.vn`), tạo SQS + DLQ (`maxReceiveCount = 3`), chạy đủ 3 kịch bản Step Functions (`tc01-pass-poc`, `tc02-invoke-lambda-poc`, `tc03-callback-timeout-fallback` quan sát timeout 45.129s chuyển sang `CancelledTimeoutFallback`), dựng VPC `fooddelivery-vpc-vpc` 2 Subnet không NAT Gateway.
 * Trực tiếp upload `infra/template.yaml` lên CloudFormation Console triển khai stack `fooddelivery-foundation-dev` (`CREATE_COMPLETE` 4 tài nguyên bằng `LabRole`, xác nhận không sinh IAM Role mới), sau đó xóa stack kiểm chứng cleanup (`DELETE_COMPLETE`).
-* Tự rà soát, đối chiếu toàn bộ 11 ảnh minh chứng không cắt với nội dung báo cáo, quản lý và gộp gọn lịch sử commit bằng tiếng Việt trên GitHub.
