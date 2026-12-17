@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Courier - Nhận và giao đơn hàng</title>
+  <style>
+    body { font-family: Segoe UI, Arial, sans-serif; max-width: 820px; margin: 20px auto; padding: 0 16px; background: #f6f8fa; color: #1f2328; }
+    .card { background: #fff; border: 1px solid #d0d7de; border-radius: 8px; padding: 16px; margin-bottom: 14px; }
+    h1 { font-size: 20px; margin: 0 0 10px; }
+    h2 { font-size: 15px; margin: 0 0 10px; color: #0969da; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+    input { padding: 7px 10px; border: 1px solid #d0d7de; border-radius: 6px; font-size: 14px; }
+    button { padding: 8px 14px; border: 1px solid transparent; border-radius: 6px; background: #0969da; color: #fff; cursor: pointer; font-weight: 600; }
+    button.accept { background: #1f883d; }
+    button.deliver { background: #bf8700; }
+    button.complete { background: #8250df; }
+    button.gray { background: #57606a; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; background: #eaeef2; }
+    .badge.ok { background: #dafbe1; color: #116329; }
+    .badge.err { background: #ffebe9; color: #cf222e; }
+    .result-box { padding: 10px 12px; border-radius: 6px; background: #f6f8fa; border: 1px solid #d0d7de; font-weight: 600; margin-top: 8px; }
+    .result-box.ok { background: #dafbe1; border-color: #1f883d; color: #116329; }
+    .result-box.err { background: #ffebe9; border-color: #cf222e; color: #cf222e; }
+    pre { background: #161b22; color: #e6edf3; padding: 12px; border-radius: 6px; max-height: 280px; overflow: auto; font-size: 12px; margin: 0; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Tài xế (Courier) - Food Delivery Realtime</h1>
+    <div class="row">
+      <label>WebSocket URL:</label>
+      <input id="wsUrl" style="flex:1; min-width:320px;" value="wss://84pukm2ngk.execute-api.us-east-1.amazonaws.com/dev" />
+      <label>Courier ID:</label>
+      <input id="userId" style="width:90px;" value="D001" />
+      <button id="btnConnect" class="accept" onclick="connectWs()">Kết nối</button>
+      <button id="btnDisconnect" class="gray" onclick="disconnectWs()" disabled>Ngắt</button>
+      <span id="connStatus" class="badge">Chưa kết nối</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>1. Chọn đơn hàng và cập nhật trạng thái</h2>
+    <div class="row">
+      <label>Order ID:</label>
+      <input id="orderIdInput" style="width:220px;" placeholder="ORD-..." />
+      <button onclick="subscribeOrder()">Tải / Theo dõi đơn</button>
+      <label>Expected Version:</label>
+      <input id="versionInput" type="number" min="1" value="1" style="width:70px;" />
+    </div>
+    <div class="row">
+      <label>Event ID:</label>
+      <input id="eventIdInput" style="width:220px;" placeholder="Tự sinh nếu để trống" />
+      <label><input type="checkbox" id="keepEventId" /> Giữ nguyên Event ID (Test Idempotency TC-05)</label>
+    </div>
+    <div class="row">
+      <button class="accept" onclick="submitTransition('ACCEPTED')">1. Nhận đơn (ACCEPTED)</button>
+      <button class="deliver" onclick="submitTransition('DELIVERING')">2. Bắt đầu giao (DELIVERING)</button>
+      <button class="complete" onclick="submitTransition('COMPLETED')">3. Hoàn tất (COMPLETED)</button>
+    </div>
+    <div id="lastResult" class="result-box">Trạng thái phản hồi: Chưa thao tác</div>
+  </div>
+
+  <div class="card">
+    <h2>2. Nhật ký sự kiện WebSocket</h2>
+    <pre id="logBox"></pre>
+  </div>
+
+  <script>
+    let ws = null;
+
+    function log(msg) {
+      const box = document.getElementById("logBox");
+      const ts = new Date().toLocaleTimeString("vi-VN");
+      box.textContent = `[${ts}] ${msg}\n` + box.textContent;
+    }
+
+    function setResult(text, isError) {
+      const el = document.getElementById("lastResult");
+      el.textContent = text;
+      el.className = "result-box " + (isError ? "err" : "ok");
+    }
+
+    function connectWs() {
+      const base = document.getElementById("wsUrl").value.trim();
+      const userId = document.getElementById("userId").value.trim() || "D001";
+      const url = `${base}?role=courier&userId=${encodeURIComponent(userId)}`;
+      ws = new WebSocket(url);
+
+      ws.onopen = () => {
+        document.getElementById("connStatus").textContent = "Đã kết nối (" + userId + ")";
+        document.getElementById("connStatus").className = "badge ok";
+        document.getElementById("btnConnect").disabled = true;
+        document.getElementById("btnDisconnect").disabled = false;
+        log("OPEN: " + url);
+      };
+
+      ws.onmessage = (evt) => {
+        log("RECV: " + evt.data);
+        try {
+          const data = JSON.parse(evt.data);
+          if (data.type === "subscribed" && data.order) {
+            document.getElementById("versionInput").value = data.order.version;
+            setResult(`Đã tải đơn ${data.order.orderId} | status=${data.order.status} | version=${data.order.version}`, false);
+          } else if (data.type === "orderStatusUpdated") {
+            document.getElementById("versionInput").value = data.version;
+            setResult(`Cập nhật realtime: ${data.orderId} -> ${data.status} (version=${data.version})`, false);
+          } else if (data.type === "transitionAck") {
+            const tag = data.idempotent ? "200 IDEMPOTENT" : "200 OK";
+            setResult(`${tag}: ${data.message}`, false);
+          } else if (data.type === "error") {
+            setResult(`LỖI ${data.code}: ${data.message}`, true);
+          }
+        } catch (e) {}
+      };
+
+      ws.onclose = () => {
+        document.getElementById("connStatus").textContent = "Đã ngắt kết nối";
+        document.getElementById("connStatus").className = "badge err";
+        document.getElementById("btnConnect").disabled = false;
+        document.getElementById("btnDisconnect").disabled = true;
+        log("CLOSED");
+      };
+    }
+
+    function disconnectWs() {
+      if (ws) ws.close();
+    }
+
+    function sendJson(obj) {
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        alert("Vui lòng kết nối WebSocket trước!");
+        return;
+      }
+      const txt = JSON.stringify(obj);
+      ws.send(txt);
+      log("SEND: " + txt);
+    }
+
+    function subscribeOrder() {
+      const orderId = document.getElementById("orderIdInput").value.trim();
+      if (!orderId) return alert("Nhập Order ID trước!");
+      sendJson({ action: "subscribeOrder", orderId });
+    }
+
+    function submitTransition(targetStatus) {
+      const orderId = document.getElementById("orderIdInput").value.trim();
+      if (!orderId) return alert("Nhập Order ID trước!");
+      const expectedVersion = parseInt(document.getElementById("versionInput").value || "1", 10);
+      const keep = document.getElementById("keepEventId").checked;
+      let eventId = document.getElementById("eventIdInput").value.trim();
+      if (!keep || !eventId) {
+        eventId = "evt-" + crypto.randomUUID().slice(0, 12);
+        document.getElementById("eventIdInput").value = eventId;
+      }
+      sendJson({
+        action: "submitTransition",
+        orderId,
+        targetStatus,
+        expectedVersion,
+        eventId,
+        sentAt: Date.now()
+      });
+    }
+  </script>
+</body>
+</html>
