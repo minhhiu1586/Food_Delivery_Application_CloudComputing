@@ -105,7 +105,7 @@ Dự kiến thực hiện trong `10.0 giờ` (vượt mức tối thiểu `8h/tu
 | Mốc | Nội dung công việc | Thời lượng dự kiến | Trạng thái | Link Commit |
 | :---: | :--- | :---: | :---: | :--- |
 | 1 | Khởi tạo cấu trúc tuần 2 và viết bộ 5 hàm Lambda nghiệp vụ (`code/Week_02/`) | 2.5h | Hoàn thành | [5669e25](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/5669e25c41ae59941b36a500ea92ab6ef9a7bef2) |
-| 2 | Hoàn thiện Step Functions ASL `order_workflow.asl.json`, deploy Lambda + API Gateway WebSocket + SQS trigger | 2.0h | Hoàn thành | *(cập nhật link sau khi commit)* |
+| 2 | Hoàn thiện Step Functions ASL `order_workflow.asl.json`, deploy Lambda + API Gateway WebSocket + SQS trigger | 2.0h | Hoàn thành | [351dc92](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/351dc92c34164fe63528fc6a442383ede32a74ca) |
 | 3 | Xây dựng `customer.html`, `driver.html`, upload S3 và chạy kiểm thử `TC-03` đến `TC-06` | 2.0h | Chưa bắt đầu | *(cập nhật `/commit/<SHA>`)* |
 | 4 | Viết `load_test_ws.py` và chạy đo tải tăng dần `100 -> 300 -> 500` clients, `1.000` events | 2.5h | Chưa bắt đầu | *(cập nhật `/commit/<SHA>`)* |
 | 5 | Tổng hợp ảnh minh chứng (`evidence/Week_02/`), hoàn thiện `worklog/Week_02.md`, cập nhật báo cáo `week2.md` và kiểm tra chi phí | 1.0h | Chưa bắt đầu | *(cập nhật `/commit/<SHA>`)* |
