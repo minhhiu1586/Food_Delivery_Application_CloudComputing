@@ -79,7 +79,7 @@ Tổng thời gian thực hiện tuần 2: **`10.0 giờ`**.
 | 4a | Viết script Load Test WebSocket bất đồng bộ (`load_test_ws.py`) | 1.0h | Hoàn thành | [3213548](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/321354801a9c91cd482ada86fb1f6463f57cc617) |
 | 4b | Chạy Load Test 3 mức `100/300/500` clients và `1.000` sự kiện, lưu `load_test_results.json` | 1.0h | Hoàn thành | [666b1b8](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/666b1b8eabdf303e2290b7693302508054661d7d) |
 | 4c | Bổ sung ảnh minh chứng CloudWatch Lambda và API Gateway Dashboard sau Load Test | 0.5h | Hoàn thành | [3b71a90](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/3b71a90efdb99d237d762665da15032ee66049e9) |
-| 5 | Kiểm tra chi phí (`$0.00`), hoàn thiện `worklog/Week_02.md` và báo cáo `week2.md` | 1.0h | Hoàn thành | *(commit chốt tuần 2)* |
+| 5 | Kiểm tra chi phí (`$0.00`), hoàn thiện `worklog/Week_02.md` và báo cáo `week2.md` | 1.0h | Hoàn thành | [fdda5c4](https://github.com/minhhiu1586/Food_Delivery_Application_CloudComputing/commit/fdda5c4bc0f2f1d73b2c2250ef85ef0f322f6999) |
 
 ## 3. Chi tiết GitHub và minh chứng tuần 2
 
@@ -101,7 +101,7 @@ Tổng thời gian thực hiện tuần 2: **`10.0 giờ`**.
 ### Google Antigravity — Gemini 4 Neon
 
 **PROMPT**
-> Mình đang tiếp tục tuần 2 đề tài "Food delivery application: real-time order status tracking" môn Điện toán đám mây (nhóm 1 người, đợt 2 HK1 2026-2027). Dựa trên kiến trúc tuần 1 (`docs/design/schema.md`, `docs/design/test-plan.md`), các tài nguyên nền đã dựng trên AWS Learner Lab (`us-east-1`, `LabRole`) và nhận xét của giảng viên sau tuần 1 (bổ sung tổng số giờ làm việc, gắn link tới từng commit cụ thể, ghép trọn luồng `PLACED -> ACCEPTED -> DELIVERING -> COMPLETED` và bắt đầu chạy Load Test 500 client), hãy giúp mình lập kế hoạch chi tiết tuần 2, gợi ý mã nguồn 5 hàm Lambda Python 3.13, định nghĩa Step Functions ASL hoàn chỉnh, 2 giao diện web Customer/Courier và script Load Test WebSocket bất đồng bộ.
+> Mình đang tiếp tục tuần 2 đề tài "Food delivery application: real-time order status tracking" môn Điện toán đám mây. Dựa trên kiến trúc tuần 1 (`docs/design/schema.md`, `docs/design/test-plan.md`), các tài nguyên nền đã dựng trên AWS Learner Lab (`us-east-1`, `LabRole`) và nhận xét của giảng viên sau tuần 1 (bổ sung tổng số giờ làm việc, gắn link tới từng commit cụ thể, ghép trọn luồng `PLACED -> ACCEPTED -> DELIVERING -> COMPLETED` và bắt đầu chạy Load Test 500 client), hãy giúp mình lập kế hoạch chi tiết tuần 2, gợi ý mã nguồn 5 hàm Lambda Python 3.13, định nghĩa Step Functions ASL hoàn chỉnh, 2 giao diện web Customer/Courier và script Load Test WebSocket bất đồng bộ.
 
 **AI TẠO RA**
 * Đề xuất cấu trúc kế hoạch 5 mốc công việc cho tuần 2 (`week2.md`), cách chia nhỏ commit theo từng đầu việc hoàn chỉnh (`Mốc 1` đến `Mốc 5`) và danh mục minh chứng cần chụp trong `evidence/Week_02/`.
@@ -117,4 +117,3 @@ Tổng thời gian thực hiện tuần 2: **`10.0 giờ`**.
 * Trực tiếp xử lý sự cố `RequestTimeout` khi đẩy S3 bằng Python bằng cách upload `customer.html` (`8.9 KB`) và `driver.html` (`7.4 KB`) trực tiếp qua S3 Console (giữ Block Public Access và SSE-S3).
 * Trực tiếp chạy kiểm thử thực tế trên trình duyệt: `TC-03` E2E trên đơn `ORD-20261217-5C51A2` (`PLACED -> ACCEPTED -> DELIVERING -> COMPLETED`, `version = 4`, latency `841 ms`, Step Functions `ORD-20261217-5C51A2-f06607` đạt `Succeeded`, DynamoDB khớp và nhận đủ 3 email SNS) cùng 3 ca biên trên đơn `ORD-20261217-3D3BCC` (`TC-04` trả `200 OK` cho `D001` và `409 Conflict` cho `D002`, `TC-05` trả `200 IDEMPOTENT`, `TC-06` chặn `403 Forbidden` cho cả `C001` và `D002`).
 * Trực tiếp phát hiện và khắc phục lỗi `HTTP 403` do proxy cục bộ chặn WebSocket upgrade khi chạy Load Test (bổ sung `proxy=None`), chạy thành công 3 mức tải đạt `500/500` kết nối đồng thời và `1.000` sự kiện (`9.984/10.000` tin, `0.16%` lỗi, `243.29 msg/s`, `p50 = 755 ms`, `p95 = 1575 ms`, `p99 = 2110 ms`, `DLQ = 0`), kiểm tra CloudWatch Lambda `fooddelivery-broadcast` (`2.320` invocations, `0` lỗi, `0` throttle, `100%` success rate) và xác nhận chi phí cuối tuần 2 vẫn là `$0.00`.
-* Tự chụp và đối chiếu toàn bộ 24 ảnh minh chứng không cắt trong `evidence/Week_02/`, ghi nhận đủ `10.0 giờ` trong `worklog/Week_02.md` và gắn link tới từng commit cụ thể trong `week2.md`.
