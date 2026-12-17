@@ -1,0 +1,263 @@
+{
+  "Comment": "Luồng vòng đời đơn hàng Food Delivery (Tuần 2): PLACED -> ACCEPTED -> DELIVERING -> COMPLETED kèm fallback CANCELLED_TIMEOUT / FAILED",
+  "StartAt": "WaitForAccept",
+  "States": {
+    "WaitForAccept": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "TimeoutSeconds": 300,
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:533267012003:function:fooddelivery-prepare-task",
+        "Payload": {
+          "orderId.$": "$.orderId",
+          "expectedAction": "ACCEPT",
+          "version": 1,
+          "traceId.$": "$.traceId",
+          "taskToken.$": "$$.Task.Token"
+        }
+      },
+      "ResultPath": "$.transition",
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.Timeout"],
+          "ResultPath": "$.errorInfo",
+          "Next": "CancelledTimeoutFallback"
+        },
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.errorInfo",
+          "Next": "FailedFallback"
+        }
+      ],
+      "Next": "CommitAccepted"
+    },
+    "CommitAccepted": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "OutputPath": "$",
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:533267012003:function:fooddelivery-commit-transition",
+        "Payload": {
+          "orderId.$": "$.orderId",
+          "targetStatus": "ACCEPTED",
+          "expectedVersion.$": "$.transition.expectedVersion",
+          "eventId.$": "$.transition.eventId",
+          "courierId.$": "$.transition.courierId",
+          "traceId.$": "$.traceId",
+          "sentAt.$": "$.transition.sentAt"
+        }
+      },
+      "ResultSelector": {
+        "version.$": "$.Payload.version",
+        "status.$": "$.Payload.status",
+        "courierId.$": "$.Payload.courierId"
+      },
+      "ResultPath": "$.committed",
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.errorInfo",
+          "Next": "FailedFallback"
+        }
+      ],
+      "Next": "WaitForDeliver"
+    },
+    "WaitForDeliver": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "TimeoutSeconds": 600,
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:533267012003:function:fooddelivery-prepare-task",
+        "Payload": {
+          "orderId.$": "$.orderId",
+          "expectedAction": "DELIVER",
+          "version.$": "$.committed.version",
+          "traceId.$": "$.traceId",
+          "taskToken.$": "$$.Task.Token"
+        }
+      },
+      "ResultPath": "$.transition",
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.Timeout"],
+          "ResultPath": "$.errorInfo",
+          "Next": "CancelledTimeoutFallback"
+        },
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.errorInfo",
+          "Next": "FailedFallback"
+        }
+      ],
+      "Next": "CommitDelivering"
+    },
+    "CommitDelivering": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:533267012003:function:fooddelivery-commit-transition",
+        "Payload": {
+          "orderId.$": "$.orderId",
+          "targetStatus": "DELIVERING",
+          "expectedVersion.$": "$.transition.expectedVersion",
+          "eventId.$": "$.transition.eventId",
+          "courierId.$": "$.transition.courierId",
+          "traceId.$": "$.traceId",
+          "sentAt.$": "$.transition.sentAt"
+        }
+      },
+      "ResultSelector": {
+        "version.$": "$.Payload.version",
+        "status.$": "$.Payload.status",
+        "courierId.$": "$.Payload.courierId"
+      },
+      "ResultPath": "$.committed",
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.errorInfo",
+          "Next": "FailedFallback"
+        }
+      ],
+      "Next": "WaitForComplete"
+    },
+    "WaitForComplete": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "TimeoutSeconds": 600,
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:533267012003:function:fooddelivery-prepare-task",
+        "Payload": {
+          "orderId.$": "$.orderId",
+          "expectedAction": "COMPLETE",
+          "version.$": "$.committed.version",
+          "traceId.$": "$.traceId",
+          "taskToken.$": "$$.Task.Token"
+        }
+      },
+      "ResultPath": "$.transition",
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.Timeout"],
+          "ResultPath": "$.errorInfo",
+          "Next": "CancelledTimeoutFallback"
+        },
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.errorInfo",
+          "Next": "FailedFallback"
+        }
+      ],
+      "Next": "CommitCompleted"
+    },
+    "CommitCompleted": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:533267012003:function:fooddelivery-commit-transition",
+        "Payload": {
+          "orderId.$": "$.orderId",
+          "targetStatus": "COMPLETED",
+          "expectedVersion.$": "$.transition.expectedVersion",
+          "eventId.$": "$.transition.eventId",
+          "courierId.$": "$.transition.courierId",
+          "traceId.$": "$.traceId",
+          "sentAt.$": "$.transition.sentAt"
+        }
+      },
+      "ResultSelector": {
+        "version.$": "$.Payload.version",
+        "status.$": "$.Payload.status",
+        "courierId.$": "$.Payload.courierId"
+      },
+      "ResultPath": "$.committed",
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.errorInfo",
+          "Next": "FailedFallback"
+        }
+      ],
+      "Next": "OrderCompleted"
+    },
+    "OrderCompleted": {
+      "Type": "Succeed"
+    },
+    "CancelledTimeoutFallback": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:533267012003:function:fooddelivery-commit-transition",
+        "Payload": {
+          "orderId.$": "$.orderId",
+          "targetStatus": "CANCELLED_TIMEOUT",
+          "traceId.$": "$.traceId",
+          "eventId": "timeout-fallback"
+        }
+      },
+      "End": true
+    },
+    "FailedFallback": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:533267012003:function:fooddelivery-commit-transition",
+        "Payload": {
+          "orderId.$": "$.orderId",
+          "targetStatus": "FAILED",
+          "traceId.$": "$.traceId",
+          "eventId": "error-fallback"
+        }
+      },
+      "End": true
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "ping": {
+    "action": "ping"
+  },
+  "createOrder": {
+    "action": "createOrder",
+    "items": [
+      { "name": "Cơm tấm sườn bì chả", "qty": 1 },
+      { "name": "Trà đá", "qty": 2 }
+    ],
+    "eventId": "evt-create-001"
+  },
+  "subscribeOrder": {
+    "action": "subscribeOrder",
+    "orderId": "ORD-20261217-DEMO01"
+  },
+  "acceptOrder": {
+    "action": "submitTransition",
+    "orderId": "ORD-20261217-DEMO01",
+    "targetStatus": "ACCEPTED",
+    "expectedVersion": 1,
+    "eventId": "evt-accept-001"
+  },
+  "deliverOrder": {
+    "action": "submitTransition",
+    "orderId": "ORD-20261217-DEMO01",
+    "targetStatus": "DELIVERING",
+    "expectedVersion": 2,
+    "eventId": "evt-deliver-001"
+  },
+  "completeOrder": {
+    "action": "submitTransition",
+    "orderId": "ORD-20261217-DEMO01",
+    "targetStatus": "COMPLETED",
+    "expectedVersion": 3,
+    "eventId": "evt-complete-001"
+  }
+}
