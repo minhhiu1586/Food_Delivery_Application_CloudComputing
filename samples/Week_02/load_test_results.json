@@ -1,0 +1,73 @@
+{
+  "timestamp": "2026-12-17T16:38:50Z",
+  "region": "us-east-1",
+  "wsEndpoint": "wss://84pukm2ngk.execute-api.us-east-1.amazonaws.com/dev",
+  "tiers": [
+    {
+      "clientsTarget": 100,
+      "clientsConnected": 100,
+      "connectionErrors": 0,
+      "connectionErrorRatePct": 0.0,
+      "connectDurationSec": 16.85,
+      "eventsPublished": 200,
+      "expectedDeliveries": 2000,
+      "receivedDeliveries": 2000,
+      "deliveryErrorRatePct": 0.0,
+      "deliveryDurationSec": 9.74,
+      "throughputMsgPerSec": 205.35,
+      "latencyMs": {
+        "min": 330,
+        "p50": 1712.0,
+        "p95": 3951.6,
+        "p99": 5550.15,
+        "max": 6221,
+        "avg": 1901.07
+      },
+      "dlqMessagesAfterTier": 0
+    },
+    {
+      "clientsTarget": 300,
+      "clientsConnected": 300,
+      "connectionErrors": 0,
+      "connectionErrorRatePct": 0.0,
+      "connectDurationSec": 38.22,
+      "eventsPublished": 500,
+      "expectedDeliveries": 6000,
+      "receivedDeliveries": 5994,
+      "deliveryErrorRatePct": 0.1,
+      "deliveryDurationSec": 30.33,
+      "throughputMsgPerSec": 197.64,
+      "latencyMs": {
+        "min": 305,
+        "p50": 693.0,
+        "p95": 1432.0,
+        "p99": 1917.35,
+        "max": 2992,
+        "avg": 779.68
+      },
+      "dlqMessagesAfterTier": 0
+    },
+    {
+      "clientsTarget": 500,
+      "clientsConnected": 500,
+      "connectionErrors": 0,
+      "connectionErrorRatePct": 0.0,
+      "connectDurationSec": 74.67,
+      "eventsPublished": 1000,
+      "expectedDeliveries": 10000,
+      "receivedDeliveries": 9984,
+      "deliveryErrorRatePct": 0.16,
+      "deliveryDurationSec": 41.04,
+      "throughputMsgPerSec": 243.29,
+      "latencyMs": {
+        "min": 297,
+        "p50": 755.0,
+        "p95": 1575.0,
+        "p99": 2110.0,
+        "max": 3500,
+        "avg": 836.2
+      },
+      "dlqMessagesAfterTier": 0
+    }
+  ]
+}

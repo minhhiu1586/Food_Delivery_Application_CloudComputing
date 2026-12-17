@@ -58,6 +58,7 @@ async def open_client(ws_url: str, user_id: str, order_id: str):
             ping_interval=30,
             ping_timeout=20,
             max_queue=256,
+            proxy=None,
         )
         return ws, order_id, None
     except Exception as exc:
